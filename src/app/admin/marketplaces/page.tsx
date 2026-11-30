@@ -4,6 +4,7 @@ import AdminShell from "@/components/admin/AdminShell";
 import { isAdminUser } from "@/lib/admin-auth";
 import { query } from "@/lib/db";
 import { listEbayConnectionSummaries } from "@/lib/marketplaces/ebay";
+import { readIdealoStatus } from "@/lib/marketplaces/idealo";
 import { readSessionUser } from "@/lib/session";
 
 import { queueMarketplaceOperation, updateChannelSettings, verifyMarketplaceCompliance } from "./actions";
@@ -87,6 +88,7 @@ export default async function MarketplacesPage({
     deletionResult,
     ebayConnections,
     channelResult,
+    idealo,
   ] = await Promise.all([
     searchParams,
     readSessionUser(),
@@ -115,7 +117,12 @@ export default async function MarketplacesPage({
          FROM marketplace_channel_settings
         ORDER BY CASE marketplace WHEN 'google_merchant' THEN 1 WHEN 'ebay_de' THEN 2 ELSE 3 END`,
     ),
+    readIdealoStatus(),
   ]);
+  const idealoLastRun = idealo.lastRun;
+  const idealoLastRunAt = idealoLastRun
+    ? new Date(idealoLastRun.finishedAt).toLocaleString("de-DE", { timeZone: "Europe/Berlin" })
+    : null;
 
   const isAdmin = isAdminUser(user);
   const compliance = complianceResult.rows[0] as
@@ -206,6 +213,61 @@ export default async function MarketplacesPage({
               </div>
             ) : null}
           </div>
+        </section>
+
+        <section className="glass-panel rounded-2xl p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs uppercase tracking-[.2em] text-muted">idealo.de</p>
+              <h2 className="mt-1 text-lg font-semibold">Price comparison offers</h2>
+            </div>
+            <span
+              className={`rounded-full px-2 py-1 text-[11px] font-semibold ${
+                idealo.liveSyncEnabled && idealo.configured
+                  ? "bg-emerald-500/10 text-emerald-600"
+                  : "bg-amber-500/10 text-amber-600"
+              }`}
+            >
+              {!idealo.configured ? "Not configured" : idealo.liveSyncEnabled ? "Live sync on" : "Live sync off"}
+            </span>
+          </div>
+          <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <dt className="text-xs text-muted">Offers live on idealo</dt>
+              <dd className="mt-1 text-2xl font-semibold">{idealo.liveOffers}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Last sync</dt>
+              <dd className="mt-1 font-medium">{idealoLastRunAt ?? "Not run yet"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Last sync result</dt>
+              <dd className="mt-1 font-medium">
+                {idealoLastRun
+                  ? `${idealoLastRun.upserted} updated · ${idealoLastRun.deleted} removed · ${idealoLastRun.failed.length} failed`
+                  : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">idealo shop ID</dt>
+              <dd className="mt-1 font-mono">{idealo.shopId ?? "—"}</dd>
+            </div>
+          </dl>
+          {idealoLastRun?.failed.length ? (
+            <ul className="mt-4 space-y-1 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-600">
+              {idealoLastRun.failed.map((item) => (
+                <li key={item.sku}>
+                  <span className="font-mono">{item.sku}</span>: {item.error}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <p className="mt-4 text-xs text-muted">
+            Every 15 minutes the server sends all in-stock products that are ready for the Google feed to idealo,
+            at the website price with Hermes shipping, and removes sold-out or deleted products. Products
+            excluded from the Google feed are not listed on idealo either. To stop it, set
+            IDEALO_SYNC_ENABLED=0 in the server settings.
+          </p>
         </section>
 
         <section className="glass-panel rounded-2xl p-6">

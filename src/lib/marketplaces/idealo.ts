@@ -248,7 +248,37 @@ export const deleteIdealoOffer = (sku: string) => offerRequest("DELETE", sku);
 // Full reconciliation
 // ---------------------------------------------------------------------------
 
-type SyncState = { shopId: string; skus: string[]; updatedAt: string };
+type SyncRunSummary = {
+  finishedAt: string;
+  scope: "all" | "selected";
+  offersReady: number;
+  skipped: number;
+  upserted: number;
+  deleted: number;
+  failed: { sku: string; error: string }[];
+};
+
+type SyncState = { shopId: string; skus: string[]; updatedAt: string; lastRun?: SyncRunSummary };
+
+export type IdealoStatus = {
+  configured: boolean;
+  liveSyncEnabled: boolean;
+  shopId: string | null;
+  liveOffers: number;
+  lastRun: SyncRunSummary | null;
+};
+
+/** Read-only status for the admin dashboard; never contacts idealo. */
+export const readIdealoStatus = async (): Promise<IdealoStatus> => {
+  const state = await readState();
+  return {
+    configured: Boolean(process.env.IDEALO_CLIENT_ID?.trim() && process.env.IDEALO_CLIENT_SECRET?.trim()),
+    liveSyncEnabled: process.env.IDEALO_SYNC_ENABLED === "1",
+    shopId: state?.shopId ?? (process.env.IDEALO_SHOP_ID?.trim() || null),
+    liveOffers: state?.skus.length ?? 0,
+    lastRun: state?.lastRun ?? null,
+  };
+};
 
 const statePath = (): string =>
   process.env.IDEALO_STATE_FILE?.trim() || "/srv/apfel-park/app/shared/idealo-offers-state.json";
@@ -327,6 +357,20 @@ export const syncIdealoOffers = async (
   // deletions stay in the state and are retried next run.
   const live = new Set([...(previous?.skus ?? []), ...result.upserted]);
   for (const sku of result.deleted) live.delete(sku);
-  await writeState({ shopId, skus: [...live].sort(), updatedAt: new Date().toISOString() });
+  const finishedAt = new Date().toISOString();
+  await writeState({
+    shopId,
+    skus: [...live].sort(),
+    updatedAt: finishedAt,
+    lastRun: {
+      finishedAt,
+      scope: only ? "selected" : "all",
+      offersReady: offers.length,
+      skipped: result.skipped.length,
+      upserted: result.upserted.length,
+      deleted: result.deleted.length,
+      failed: result.failed.slice(0, 20).map((item) => ({ sku: item.sku, error: item.error.slice(0, 300) })),
+    },
+  });
   return result;
 };

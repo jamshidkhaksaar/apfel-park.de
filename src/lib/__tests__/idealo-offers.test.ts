@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { buildIdealoOffers, syncIdealoOffers } from "../marketplaces/idealo";
+import { buildIdealoOffers, readIdealoStatus, syncIdealoOffers } from "../marketplaces/idealo";
 import type { Product } from "../products";
 
 const product = {
@@ -139,6 +139,11 @@ describe("idealo sync", () => {
     ]);
     expect(JSON.parse(String(calls[0][1].body)).sku).toBe(product.id);
     expect(JSON.parse(await readFile(stateFile, "utf8")).skus).toEqual([product.id]);
+
+    vi.stubEnv("IDEALO_SYNC_ENABLED", "1");
+    const status = await readIdealoStatus();
+    expect(status).toMatchObject({ configured: true, liveSyncEnabled: true, shopId: "340058", liveOffers: 1 });
+    expect(status.lastRun).toMatchObject({ scope: "all", offersReady: 1, upserted: 1, deleted: 1, failed: [] });
   });
 
   it("refuses to write when the token belongs to another shop", async () => {

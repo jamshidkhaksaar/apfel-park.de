@@ -1,0 +1,15 @@
+[Unit]
+Description=Apfel Park idealo offer sync (Partner Web Service v2)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/srv/apfel-park/app/current
+EnvironmentFile=/srv/apfel-park/app/shared/app.env
+Environment=PATH=/root/.nvm/versions/node/v24.14.0/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/srv/apfel-park/app/current/node_modules/.bin/tsx /srv/apfel-park/app/current/scripts/idealo-sync.ts
+TimeoutStartSec=20min
+StandardOutput=journal
+StandardError=journal
