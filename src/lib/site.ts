@@ -55,6 +55,12 @@ export const siteInfo = {
   // "no rating available" on every page it appears on. Set this to false to
   // remove it until the first ratings come in.
   googleReviewsBadge: true,
+  // idealo shop 340058: public shop page and its official badge (img.idealo.com,
+  // loaded only after consent to external services -- see IdealoBadge).
+  idealo: {
+    shopUrl: "https://www.idealo.de/preisvergleich/Shop/340058.html#i",
+    badgeImage: "https://img.idealo.com/badges/340058/4e14653e-96ab-4b94-b5be-a79258728348",
+  },
   // Public proprietor details, distinct from customer service and the landline.
   owner: {
     name: businessIdentity.legalOwner,

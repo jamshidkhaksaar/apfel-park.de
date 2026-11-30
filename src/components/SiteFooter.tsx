@@ -12,6 +12,7 @@ import BackToTopButton from "./BackToTopButton";
 import CookieSettingsButton from "./CookieSettingsButton";
 import CopyAddressButton from "./CopyAddressButton";
 import ExternalMapEmbed from "./ExternalMapEmbed";
+import IdealoBadge from "./IdealoBadge";
 import Logo from "./Logo";
 import OfferSubscription from "./OfferSubscription";
 import PaymentBrandIcons from "./PaymentBrandIcons";
@@ -293,6 +294,13 @@ export default async function SiteFooter({ lang }: { lang: Locale }) {
                 />
               </TrackedLink>
             </div>
+          </div>
+
+          <div className="mb-8 flex flex-col items-center gap-3 text-center">
+            <p className="text-sm font-medium text-muted">
+              {lang === "de" ? "Unsere Preise im Vergleich auf idealo" : "Compare our prices on idealo"}
+            </p>
+            <IdealoBadge lang={lang} width={120} />
           </div>
 
           <div className="mb-8 flex flex-col items-center gap-3 text-center">

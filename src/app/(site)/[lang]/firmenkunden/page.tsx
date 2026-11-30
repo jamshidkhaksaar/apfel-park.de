@@ -9,6 +9,7 @@ import { siteInfo } from "../../../../lib/site";
 import { requireLocale } from "@/lib/route-locale";
 import { partsCatalogCopy } from '@/lib/i18n';
 import TrusmiPartner from '@/components/TrusmiPartner';
+import IdealoBadge from '@/components/IdealoBadge';
 
 export const dynamic = "force-dynamic";
 
@@ -210,14 +211,24 @@ export default async function BusinessCustomersPage({ params }: { params: Promis
                 </Link>
               </div>
             </div>
-            <ul className="grid grid-cols-2 gap-x-6 gap-y-4">
-              {trust.map(item => (
-                <li key={item.label} className="flex items-center gap-3 text-sm text-muted">
-                  <span className="text-gold">{item.icon}</span>
-                  {item.label}
-                </li>
-              ))}
-            </ul>
+            <div className="space-y-6">
+              <ul className="grid grid-cols-2 gap-x-6 gap-y-4">
+                {trust.map(item => (
+                  <li key={item.label} className="flex items-center gap-3 text-sm text-muted">
+                    <span className="text-gold">{item.icon}</span>
+                    {item.label}
+                  </li>
+                ))}
+              </ul>
+              <div className="flex items-center gap-4 border-t border-border pt-5">
+                <IdealoBadge lang={isGerman ? "de" : "en"} width={96} />
+                <p className="text-sm leading-6 text-muted">
+                  {isGerman
+                    ? "Unsere Shop-Preise sind öffentlich auf idealo vergleichbar – so können Sie Angebote auch intern belegen."
+                    : "Our shop prices are publicly comparable on idealo, so you can document quotes internally."}
+                </p>
+              </div>
+            </div>
           </div>
 
           <div className="flex flex-col items-start justify-between gap-5 rounded-2xl border border-border bg-surface/40 px-6 py-5 sm:flex-row sm:items-center">

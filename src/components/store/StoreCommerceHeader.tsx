@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import type { Locale } from "@/lib/i18n";
+import { siteInfo } from "@/lib/site";
 import StoreCatalogSearch from "./StoreCatalogSearch";
 
 const trustItems = {
@@ -88,6 +89,17 @@ export default function StoreCommerceHeader({
               {item}
             </li>
           ))}
+          <li className="flex shrink-0 snap-start items-center gap-1.5 whitespace-nowrap">
+            <a
+              href={siteInfo.idealo.shopUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+            >
+              <span className="rounded bg-[#0A3761] px-1 py-px text-[10px] font-bold text-white">idealo</span>
+              {isGerman ? "Preise auf idealo vergleichen" : "Compare prices on idealo"}
+            </a>
+          </li>
         </ul>
       </div>
     </header>
