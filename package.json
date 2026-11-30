@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit --pretty false",
     "telegram:worker": "tsx scripts/telegram-product-worker.ts",
     "marketplace:worker": "tsx scripts/marketplace-worker.ts",
+    "idealo:sync": "tsx scripts/idealo-sync.ts",
     "qa:production": "tsx scripts/production-qa.ts",
     "db:status": "node scripts/migrate.mjs status",
     "db:migrate": "node scripts/migrate.mjs up",
