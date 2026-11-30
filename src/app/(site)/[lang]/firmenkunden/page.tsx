@@ -220,8 +220,8 @@ export default async function BusinessCustomersPage({ params }: { params: Promis
                   </li>
                 ))}
               </ul>
-              <div className="flex items-center gap-4 border-t border-border pt-5">
-                <IdealoBadge lang={isGerman ? "de" : "en"} width={96} />
+              <div className="flex flex-wrap items-center gap-4 border-t border-border pt-5 sm:flex-nowrap">
+                <IdealoBadge lang={isGerman ? "de" : "en"} width={96} className="shrink-0" />
                 <p className="text-sm leading-6 text-muted">
                   {isGerman
                     ? "Unsere Shop-Preise sind öffentlich auf idealo vergleichbar – so können Sie Angebote auch intern belegen."

@@ -59,7 +59,7 @@ export default function IdealoBadge({ lang, width = 120, className = '' }: Props
           className="h-auto"
         />
       ) : (
-        <span className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface-strong px-3 py-2 text-sm font-semibold text-foreground transition hover:border-gold">
+        <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-border bg-surface-strong px-3 py-2 text-sm font-semibold text-foreground transition hover:border-gold">
           <span className="rounded bg-[#0A3761] px-1.5 py-0.5 text-xs font-bold text-white">idealo</span>
           {lang === 'de' ? 'Apfel Park auf idealo' : 'Apfel Park on idealo'}
           <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="h-3.5 w-3.5 text-muted">
