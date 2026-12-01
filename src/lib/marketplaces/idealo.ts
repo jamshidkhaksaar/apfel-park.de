@@ -1,7 +1,7 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 
-import { eligibleGoogleFeedProducts } from "@/lib/google-feed-eligibility";
+import { evaluateProductChannelReadiness } from "@/lib/product-channel-readiness";
 import { googleMerchantItemId, googleMerchantTitle } from "@/lib/google-merchant";
 import { validatedGtin } from "@/lib/product-identifiers";
 import { getProducts, type Product } from "@/lib/products";
@@ -60,6 +60,24 @@ export type IdealoOffer = {
 
 export type IdealoSkipped = { sku: string; title: string; reason: string };
 
+/**
+ * Google requires a decision on manufacturer identifiers (GTIN/MPN, or "none
+ * exist") before it lists a product; idealo does not, and accepts offers without
+ * an EAN. So for idealo that single readiness error is ignored. Every other
+ * Google readiness rule still applies, including the energy-label review, and
+ * products switched off for the Google feed in the admin stay off idealo too.
+ */
+const IDENTIFIER_DECISION_PENDING = /confirm whether manufacturer identifiers exist\.$/;
+
+export const idealoReadiness = (product: Product): { ready: boolean; errors: string[] } => {
+  const errors = evaluateProductChannelReadiness(product).google.errors
+    .filter((error) => !IDENTIFIER_DECISION_PENDING.test(error));
+  return { ready: errors.length === 0, errors };
+};
+
+const eligibleIdealoProducts = (products: Product[]): Product[] =>
+  products.filter((product) => product.googleFeedEnabled !== false && idealoReadiness(product).ready);
+
 const money = (value: number): string => (Math.round((value + Number.EPSILON) * 100) / 100).toFixed(2);
 
 const absoluteUrl = (value: string): string =>
@@ -83,7 +101,8 @@ const energyLabelsFor = (product: Product): IdealoOffer["energyLabels"] | null =
 };
 
 /**
- * Builds idealo offers for the same products and variants the Google feed lists.
+ * Builds idealo offers for the products and variants the Google feed lists, plus
+ * those held back only by a pending GTIN/MPN decision (see idealoReadiness).
  * Only in-stock items become offers: idealo has no availability flag, so an
  * out-of-stock item must be deleted instead of being listed.
  */
@@ -92,7 +111,7 @@ export const buildIdealoOffers = (products: Product[]): { offers: IdealoOffer[];
   const skipped: IdealoSkipped[] = [];
   const shipping = money(germanyShippingAmount());
 
-  for (const product of eligibleGoogleFeedProducts(products)) {
+  for (const product of eligibleIdealoProducts(products)) {
     const entries: [Product["variants"][number] | undefined, number][] = product.variants.length > 0
       ? product.variants.map((variant, index) => [variant, index])
       : [[undefined, 0]];

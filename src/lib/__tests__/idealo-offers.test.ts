@@ -4,7 +4,8 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { buildIdealoOffers, readIdealoStatus, syncIdealoOffers } from "../marketplaces/idealo";
+import { buildIdealoOffers, idealoReadiness, readIdealoStatus, syncIdealoOffers } from "../marketplaces/idealo";
+import { evaluateProductChannelReadiness } from "../product-channel-readiness";
 import type { Product } from "../products";
 
 const product = {
@@ -16,6 +17,7 @@ const product = {
   compareAtPrice: 449,
   category: "smartphones",
   condition: "used",
+  conditionNote: "Leichte Gebrauchsspuren am Rahmen, Display ohne Kratzer.",
   isOpenBox: true,
   hasRealProductPhotos: true,
   image: "/uploads/iphone13.webp",
@@ -32,9 +34,6 @@ const product = {
   hasDiscount: true,
 } satisfies Product;
 
-vi.mock("@/lib/google-feed-eligibility", () => ({
-  eligibleGoogleFeedProducts: (products: Product[]) => products.filter((entry) => entry.googleFeedEnabled !== false),
-}));
 
 describe("idealo offer builder", () => {
   it("maps a used in-stock phone to a complete idealo offer", () => {
@@ -73,12 +72,13 @@ describe("idealo offer builder", () => {
 
     const labelled = buildIdealoOffers([{
       ...fresh,
-      energyLabel: { efficiencyClass: "b", labelImage: "/eprel/label.png", ficheDe: "/eprel/fiche-de.pdf" },
+      eprelId: "1234567",
+      energyLabel: { efficiencyClass: "B", labelImage: "/eprel/label.png", ficheDe: "/eprel/fiche-de.pdf" },
     }]).offers[0];
     expect(labelled.conditionType).toBe("NEW");
     expect(labelled.formerPrice).toBeUndefined();
     expect(labelled.energyLabels).toEqual([expect.objectContaining({
-      efficiencyClass: "b",
+      efficiencyClass: "B",
       spectrum: "A-G",
       version: 1,
       labelUrl: expect.stringMatching(/\/eprel\/label\.png$/),
@@ -93,6 +93,22 @@ describe("idealo offer builder", () => {
     ]);
     expect(offers).toHaveLength(1);
     expect(offers[0].conditionType).toBe("AS_NEW");
+  });
+});
+
+describe("idealo eligibility", () => {
+  it("lists a product whose barcode decision is still pending, which Google would block", () => {
+    const pending = { ...product, identifierStatus: "unknown" as const, gtin: undefined, mpn: undefined };
+    expect(evaluateProductChannelReadiness(pending).google.ready).toBe(false);
+    expect(idealoReadiness(pending)).toEqual({ ready: true, errors: [] });
+    expect(buildIdealoOffers([pending]).offers).toHaveLength(1);
+  });
+
+  it("still blocks every other Google readiness problem", () => {
+    expect(idealoReadiness({ ...product, energyReviewRequired: true }).ready).toBe(false);
+    expect(idealoReadiness({ ...product, brand: undefined }).errors).toContain("Add the product brand for Google Merchant.");
+    expect(idealoReadiness({ ...product, conditionNote: undefined }).ready).toBe(false);
+    expect(buildIdealoOffers([{ ...product, energyReviewRequired: true }]).offers).toHaveLength(0);
   });
 });
 

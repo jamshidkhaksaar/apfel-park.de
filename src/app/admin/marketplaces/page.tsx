@@ -263,10 +263,11 @@ export default async function MarketplacesPage({
             </ul>
           ) : null}
           <p className="mt-4 text-xs text-muted">
-            Every 15 minutes the server sends all in-stock products that are ready for the Google feed to idealo,
-            at the website price with Hermes shipping, and removes sold-out or deleted products. Products
-            excluded from the Google feed are not listed on idealo either. To stop it, set
-            IDEALO_SYNC_ENABLED=0 in the server settings.
+            Every 15 minutes the server sends all in-stock products that pass the Google feed checks to idealo,
+            at the website price with Hermes shipping, and removes sold-out or deleted products. Unlike Google,
+            idealo also lists products whose barcode (GTIN/EAN) status is not set yet. Products switched off
+            for the Google feed are not listed on idealo either. To stop it, set IDEALO_SYNC_ENABLED=0 in the
+            server settings.
           </p>
         </section>
 
