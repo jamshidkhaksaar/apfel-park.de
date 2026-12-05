@@ -651,6 +651,17 @@ export const handleBotAction = async (body: BotRequest): Promise<BotView> => {
       [member.id],
     );
     const locale: Locale = member.locale;
+    await client.query(
+      `UPDATE telegram_product_sessions s
+          SET status = 'cancelled', updated_at = now()
+        WHERE s.member_id = $1
+          AND s.status IN ('collecting', 'changes_requested')
+          AND NOT EXISTS (
+            SELECT 1 FROM smartphone_editor_drafts d
+             WHERE d.id = s.draft_id AND d.deleted_at IS NULL
+          )`,
+      [member.id],
+    );
     const mutations = !['status', 'resume', 'list', 'menu', 'scan_menu', 'scan_lookup'].includes(body.action);
     let replay = false;
     if (mutations) {
@@ -682,7 +693,7 @@ export const handleBotAction = async (body: BotRequest): Promise<BotView> => {
     if (body.action === 'menu') {
       const open = (
         await client.query(
-          `SELECT id FROM telegram_product_sessions WHERE member_id=$1 AND status IN ('collecting','changes_requested') LIMIT 1`,
+          `SELECT s.id FROM telegram_product_sessions s JOIN smartphone_editor_drafts d ON d.id=s.draft_id WHERE s.member_id=$1 AND s.status IN ('collecting','changes_requested') AND d.deleted_at IS NULL LIMIT 1`,
           [member.id],
         )
       ).rows[0];
@@ -731,14 +742,14 @@ export const handleBotAction = async (body: BotRequest): Promise<BotView> => {
     if (!id)
       id = (
         await client.query(
-          `SELECT id FROM telegram_product_sessions WHERE member_id=$1 ORDER BY (status IN ('collecting','changes_requested')) DESC,updated_at DESC LIMIT 1`,
+          `SELECT s.id FROM telegram_product_sessions s JOIN smartphone_editor_drafts d ON d.id=s.draft_id WHERE s.member_id=$1 AND d.deleted_at IS NULL ORDER BY (s.status IN ('collecting','changes_requested')) DESC,s.updated_at DESC LIMIT 1`,
           [member.id],
         )
       ).rows[0]?.id;
     if (['new','new_update'].includes(body.action) && !replay) {
       const open = (
         await client.query(
-          `SELECT id,state FROM telegram_product_sessions WHERE member_id=$1 AND status IN ('collecting','changes_requested')`,
+          `SELECT s.id,s.state FROM telegram_product_sessions s JOIN smartphone_editor_drafts d ON d.id=s.draft_id WHERE s.member_id=$1 AND s.status IN ('collecting','changes_requested') AND d.deleted_at IS NULL`,
           [member.id],
         )
       ).rows[0];
