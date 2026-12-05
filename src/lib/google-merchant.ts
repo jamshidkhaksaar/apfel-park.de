@@ -55,7 +55,7 @@ const stableSuffix = (value: string): string => {
   return (hash >>> 0).toString(16).padStart(8, "0");
 };
 
-const variantTokenFor = (variant: Product["variants"][number] | undefined, index: number): string | undefined =>
+export const variantTokenFor = (variant: Product["variants"][number] | undefined, index: number): string | undefined =>
   variant?.sku || [variant?.color, variant?.storage].filter(Boolean).join(" ") || (variant ? `variant-${index + 1}` : undefined);
 
 export const googleMerchantItemId = (
@@ -74,7 +74,7 @@ const absoluteUrl = (value: string): string => {
   return new URL(value.startsWith('/') ? value : `/${value}`, siteInfo.url).toString();
 };
 
-const descriptionFor = (product: Product): string =>
+export const descriptionFor = (product: Product): string =>
   cleanText(
     product.description ||
       product.subtitle ||
