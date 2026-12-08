@@ -8,6 +8,7 @@ import {
   isOrderInProviderState,
   markOrderCancelled,
   markOrderPaid,
+  markOrderRefunded,
   releaseWebhookEventClaim,
 } from "@/lib/checkout";
 import { sendPurchaseTrackingEvents } from "@/lib/marketing";
@@ -24,9 +25,11 @@ type PayPalWebhookEvent = {
     amount?: { value?: string; currency_code?: string };
     custom_id?: string;
     invoice_id?: string;
+    links?: Array<{ href?: string; rel?: string }>;
     supplementary_data?: {
       related_ids?: {
         order_id?: string;
+        capture_id?: string;
       };
     };
     purchase_units?: Array<{
@@ -195,6 +198,43 @@ export async function POST(request: NextRequest) {
     });
     if (!cancelledOrderId && !(await isOrderInProviderState({ provider: "paypal", orderId, providerOrderId: paypalOrderId, statuses: ["cancelled"] }))) {
       throw new Error("PayPal cancellation event did not match a local order");
+    }
+  }
+
+  if (event.event_type === "PAYMENT.CAPTURE.REFUNDED" || event.event_type === "PAYMENT.CAPTURE.REVERSED") {
+    const captureIdFromLink = resource?.links
+      ?.find((link) => link.rel === "up" && typeof link.href === "string")
+      ?.href?.match(/\/captures\/([^/?#]+)/i)?.[1] ?? null;
+    const captureId = resource?.supplementary_data?.related_ids?.capture_id || captureIdFromLink || null;
+    const relatedOrderId = resource?.supplementary_data?.related_ids?.order_id || null;
+    const refundedCents = resource?.amount?.value ? Math.round(Number(resource.amount.value) * 100) : null;
+    let fullyRefunded = true;
+    if (event.event_type === "PAYMENT.CAPTURE.REFUNDED" && orderId && refundedCents !== null && Number.isFinite(refundedCents)) {
+      const expected = await getOrderPaymentExpectation(orderId);
+      if (expected && refundedCents < expected.cents) {
+        fullyRefunded = false;
+      }
+    }
+    const refundedCount = await markOrderRefunded({
+      orderId,
+      provider: "paypal",
+      providerOrderId: relatedOrderId,
+      providerPaymentId: captureId,
+      providerStatus: resource?.status || event.event_type,
+      fullyRefunded,
+    });
+    const expectedPaymentStatus = fullyRefunded ? "refunded" : "partially_refunded";
+    if (
+      refundedCount === 0
+      && !(await isOrderInProviderState({
+        provider: "paypal",
+        orderId,
+        providerOrderId: relatedOrderId,
+        providerPaymentId: captureId,
+        paymentStatuses: [expectedPaymentStatus],
+      }))
+    ) {
+      throw new Error("PayPal refund event did not match a local order");
     }
   }
 

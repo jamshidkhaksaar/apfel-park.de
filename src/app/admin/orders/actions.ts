@@ -10,7 +10,8 @@ import { query } from "@/lib/db";
 import { enqueueMarketplaceJob } from "@/lib/marketplaces";
 import { notifyPaidOrderAdmin } from "@/lib/order-notifications";
 import { sanitizeInput } from "@/lib/security";
-import { attachProviderReference, getPaymentMode, isOrderInProviderState, markOrderCancelled } from "@/lib/checkout";
+import { attachProviderReference, getPaymentMode, isOrderInProviderState, markOrderCancelled, markOrderRefunded } from "@/lib/checkout";
+import { inspectProviderRefundStatus } from "@/lib/order-refund-sync";
 import { toDatabaseTimestampToken } from "@/lib/database-timestamp";
 import { inspectPayPalOrderForAdminCancellation } from "@/lib/paypal-order-admin";
 import { expireStripeCheckoutSessionForAdmin } from "@/lib/stripe-checkout-admin";
@@ -273,4 +274,88 @@ export async function resendOrderNotification(formData: FormData) {
       ? `/admin/orders/${id}?notified=1`
       : `/admin/orders/${id}?notifyError=1`,
   );
+}
+
+export async function syncOrderRefundStatus(formData: FormData) {
+  const adminClient = await createAdminServerClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await adminClient.auth.getUser();
+
+  if (authError || !canManageOrders(user)) {
+    redirect("/admin/orders?error=auth");
+  }
+
+  const id = sanitizeInput(formData.get("id"));
+  const returnTo = sanitizeInput(formData.get("returnTo"));
+  if (!UUID_PATTERN.test(id)) {
+    redirect("/admin/orders?error=invalid");
+  }
+
+  const orderPath = returnTo === "detail" ? `/admin/orders/${id}` : "/admin/orders";
+  const result = await query(
+    `SELECT id, status, payment_status, provider, provider_order_id, provider_payment_id, total_amount, metadata
+       FROM orders
+      WHERE id = $1
+      LIMIT 1`,
+    [id],
+  );
+  const current = result.rows[0] as {
+    id: string;
+    status?: string | null;
+    payment_status?: string | null;
+    provider?: "stripe" | "paypal" | null;
+    provider_order_id?: string | null;
+    provider_payment_id?: string | null;
+    total_amount?: number | string | null;
+    metadata?: { paymentMode?: unknown } | null;
+  } | undefined;
+  if (!current) redirect("/admin/orders?error=not-found");
+  if (current.payment_status === "refunded") {
+    revalidatePath("/admin/orders");
+    revalidatePath(`/admin/orders/${id}`);
+    redirect(`${orderPath}?updated=1`);
+  }
+  if (
+    (current.payment_status !== "paid" && current.payment_status !== "partially_refunded")
+    || (current.provider !== "paypal" && current.provider !== "stripe")
+  ) {
+    redirect(`${orderPath}?error=invalid`);
+  }
+
+  const mode = current.metadata?.paymentMode === "sandbox" ? "sandbox" : getPaymentMode();
+  const expectedCents = Math.round(Number(current.total_amount ?? 0) * 100);
+  let inspection: Awaited<ReturnType<typeof inspectProviderRefundStatus>> | null = null;
+  try {
+    inspection = await inspectProviderRefundStatus({
+      provider: current.provider,
+      providerOrderId: current.provider_order_id,
+      providerPaymentId: current.provider_payment_id,
+      expectedCents: Number.isFinite(expectedCents) ? expectedCents : 0,
+      mode,
+    });
+  } catch (error) {
+    console.error("Admin refund status sync failed", {
+      orderId: id,
+      provider: current.provider,
+      error: error instanceof Error ? error.message : "unknown",
+    });
+  }
+
+  if (!inspection) redirect(`${orderPath}?error=provider_sync_failed`);
+  if (inspection.outcome !== "refunded") redirect(`${orderPath}?error=no_provider_refund`);
+
+  await markOrderRefunded({
+    orderId: id,
+    provider: current.provider,
+    providerOrderId: current.provider_order_id,
+    providerPaymentId: current.provider_payment_id,
+    providerStatus: inspection.providerStatus,
+    fullyRefunded: inspection.fullyRefunded,
+  });
+
+  revalidatePath("/admin/orders");
+  revalidatePath(`/admin/orders/${id}`);
+  redirect(`${orderPath}?updated=1`);
 }

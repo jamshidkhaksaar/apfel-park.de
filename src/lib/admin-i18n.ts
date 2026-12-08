@@ -99,6 +99,8 @@ export const adminDictionary = {
         providerActive: "Die Zahlung ist beim Zahlungsanbieter noch aktiv und kann nicht lokal storniert werden.",
         providerCancelFailed: "Die Zahlung konnte beim Zahlungsanbieter nicht sicher beendet werden. Bitte erneut versuchen.",
         refundRequired: "Die Zahlung wurde bereits abgeschlossen. Bitte zuerst über den Zahlungsanbieter erstatten.",
+        noProviderRefund: "Beim Zahlungsanbieter (PayPal/Stripe) wurde noch keine Erstattung gefunden. Bitte zuerst dort erstatten.",
+        providerSyncFailed: "Der Erstattungsstatus konnte beim Zahlungsanbieter gerade nicht geprüft werden. Bitte erneut versuchen.",
         conflict: "Die Bestellung wurde zwischenzeitlich geändert. Bitte neu laden und erneut versuchen.",
       },
       status: {
@@ -108,6 +110,8 @@ export const adminDictionary = {
         shipped: "Versendet",
         delivered: "Abgeschlossen",
         cancelled: "Storniert",
+        refunded: "Erstattet",
+        partiallyRefunded: "Teilweise erstattet",
       },
       empty: "Noch keine Bestellungen vorhanden.",
       stats: {
@@ -1139,6 +1143,8 @@ export const adminDictionary = {
         providerActive: "The payment is still active with the payment provider and cannot be cancelled locally.",
         providerCancelFailed: "The payment could not be ended safely with the payment provider. Please try again.",
         refundRequired: "The payment has already completed. Refund it through the payment provider first.",
+        noProviderRefund: "No refund was found at the payment provider (PayPal/Stripe) yet. Refund the payment there first.",
+        providerSyncFailed: "Could not verify the refund status with the payment provider right now. Please try again.",
         conflict: "The order changed in the meantime. Reload it and try again.",
       },
       status: {
@@ -1148,6 +1154,8 @@ export const adminDictionary = {
         shipped: "Shipped",
         delivered: "Completed",
         cancelled: "Cancelled",
+        refunded: "Refunded",
+        partiallyRefunded: "Partially refunded",
       },
       empty: "No orders yet.",
       stats: {

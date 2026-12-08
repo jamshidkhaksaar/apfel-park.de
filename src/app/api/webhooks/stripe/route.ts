@@ -111,6 +111,7 @@ export async function POST(request: NextRequest) {
     const order = await markOrderPaid({
       orderId,
       provider: "stripe",
+      providerOrderId: session.payment_intent || null,
       providerSessionId: session.id,
       providerPaymentId: session.payment_intent || session.id,
       providerStatus: session.payment_status,

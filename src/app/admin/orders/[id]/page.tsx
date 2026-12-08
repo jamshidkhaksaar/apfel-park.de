@@ -8,7 +8,7 @@ import { getAdminPaymentStatus } from "@/lib/admin-payment-status";
 import { shippingCarriers, carrierLabel, fulfillmentStages } from '@/lib/order-shipping';
 import { query } from '@/lib/db';
 import AdminShell from "../../../../components/admin/AdminShell";
-import { resendOrderNotification, updateOrderFulfillment } from "../actions";
+import { resendOrderNotification, syncOrderRefundStatus, updateOrderFulfillment } from "../actions";
 import { formatVariant, getOrderDetail } from "../order-data";
 import { getOrderErrorMessageKey } from "../order-errors";
 
@@ -55,7 +55,7 @@ export default async function OrderDetailPage({
   const infoRows: Array<[string, string]> = [
     [t.createdAt, formatDate(order.created_at)],
     [t.paidAt, formatDate(order.paid_at)],
-    [dict.ordersPage.table.status, order.status ?? "-"],
+    [dict.ordersPage.table.status, order.payment_status === "refunded" ? `${dict.ordersPage.status.refunded} (${dict.ordersPage.status.cancelled})` : order.payment_status === "partially_refunded" ? `${order.status ?? "-"} · ${dict.ordersPage.status.partiallyRefunded}` : (order.status ?? "-")],
     [locale === "de" ? "Zahlung" : "Payment", payment.label],
     [locale === "de" ? "Zahlungsdetails" : "Payment details", payment.detail || "-"],
     [locale === "de" ? "Kundenhinweis bei offener Zahlung" : "Unpaid email to customer",
@@ -178,16 +178,32 @@ export default async function OrderDetailPage({
         </form>
         {order.payment_status === 'paid' ? <p className="mt-3 text-xs text-muted">{shippingEmailApproved ? (locale === 'de' ? 'Eine neue Versandphase sendet dem Kunden einmalig eine E-Mail. Eine Sendungsnummer erfordert einen Versanddienst.' : 'A new fulfillment stage sends one customer email. A tracking number requires a carrier.') : (locale === 'de' ? 'Versand-E-Mails an Kunden warten auf die Freigabe der Design-Vorschau. Eine Sendungsnummer erfordert einen Versanddienst.' : 'Customer shipping emails await approval of the design preview. A tracking number requires a carrier.')}</p> : null}
         {order.shipping_email_last_error ? <p className="mt-2 text-xs text-red-600">{locale === 'de' ? 'Versand-E-Mail benötigt Zustellungsprüfung:' : 'Shipping email needs delivery review:'} {order.shipping_email_last_error}</p> : null}
-        {order.payment_status === "paid" ? (
-          <form action={resendOrderNotification} className="mt-4 border-t border-border/60 pt-4">
-            <input type="hidden" name="id" value={order.id} />
-            <button
-              type="submit"
-              className="rounded-full border border-border/60 px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.2em] text-foreground"
-            >
-              {t.resendEmail}
-            </button>
-          </form>
+        {order.payment_status === "paid" || order.payment_status === "partially_refunded" ? (
+          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-border/60 pt-4">
+            {order.payment_status === "paid" ? (
+              <form action={resendOrderNotification}>
+                <input type="hidden" name="id" value={order.id} />
+                <button
+                  type="submit"
+                  className="rounded-full border border-border/60 px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.2em] text-foreground"
+                >
+                  {t.resendEmail}
+                </button>
+              </form>
+            ) : null}
+            {order.provider === "paypal" || order.provider === "stripe" ? (
+              <form action={syncOrderRefundStatus}>
+                <input type="hidden" name="id" value={order.id} />
+                <input type="hidden" name="returnTo" value="detail" />
+                <button
+                  type="submit"
+                  className="rounded-full border border-amber-500/50 bg-amber-500/10 px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.2em] text-amber-700 dark:text-amber-300"
+                >
+                  {locale === "de" ? "Erstattung prüfen (Erstattet / Storniert)" : "Sync refund (Mark Refunded / Cancelled)"}
+                </button>
+              </form>
+            ) : null}
+          </div>
         ) : null}
       </div>
 

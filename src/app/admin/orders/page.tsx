@@ -5,7 +5,7 @@ import { getAdminDictionary, getAdminLocale, getAdminNumberLocale } from "@/lib/
 import { getAdminPaymentStatus } from "@/lib/admin-payment-status";
 import type { AdminDictionary } from "@/lib/admin-i18n";
 import AdminShell from "../../../components/admin/AdminShell";
-import { updateOrderFulfillment } from "./actions";
+import { syncOrderRefundStatus, updateOrderFulfillment } from "./actions";
 import { getOrderErrorMessageKey } from "./order-errors";
 
 export const dynamic = "force-dynamic";
@@ -354,31 +354,50 @@ export default async function OrdersPage({
                       })()}
                     </td>
                     <td className="px-4 py-3">
-                      <form action={updateOrderFulfillment} className="flex items-center gap-2">
-                        <input type="hidden" name="id" value={order.id} />
-                        <select
-                          name="status"
-                          defaultValue={order.status ?? "pending"}
-                          className="rounded-lg border border-border/60 bg-surface-strong/40 px-2 py-1.5 text-xs text-foreground focus:outline-none"
-                        >
-                          {STATUS_OPTIONS.filter((option) =>
-                            order.payment_status === "paid"
-                              ? option === "paid" || option === "shipped" || option === "delivered"
-                              : option === "pending" || option === "cancelled",
-                          ).map((option) => (
-                            <option key={option} value={option} disabled={option === "paid"}>
-                              {formatStatus(option, dict)}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="submit"
-                          className="rounded-lg border border-border/60 px-2.5 py-1.5 text-xs font-semibold text-foreground"
-                          title={dict.ordersPage.detail.save}
-                        >
-                          &#10003;
-                        </button>
-                      </form>
+                      {order.payment_status === "refunded" ? (
+                        <span className="inline-flex rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                          {dict.ordersPage.status.refunded} · {dict.ordersPage.status.cancelled}
+                        </span>
+                      ) : (
+                        <div className="flex flex-col gap-1.5">
+                          <form action={updateOrderFulfillment} className="flex items-center gap-2">
+                            <input type="hidden" name="id" value={order.id} />
+                            <select
+                              name="status"
+                              defaultValue={order.status ?? "pending"}
+                              className="rounded-lg border border-border/60 bg-surface-strong/40 px-2 py-1.5 text-xs text-foreground focus:outline-none"
+                            >
+                              {STATUS_OPTIONS.filter((option) =>
+                                order.payment_status === "paid"
+                                  ? option === "paid" || option === "shipped" || option === "delivered"
+                                  : option === "pending" || option === "cancelled",
+                              ).map((option) => (
+                                <option key={option} value={option} disabled={option === "paid"}>
+                                  {formatStatus(option, dict)}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="submit"
+                              className="rounded-lg border border-border/60 px-2.5 py-1.5 text-xs font-semibold text-foreground"
+                              title={dict.ordersPage.detail.save}
+                            >
+                              &#10003;
+                            </button>
+                          </form>
+                          {(order.payment_status === "paid" || order.payment_status === "partially_refunded") && (order.provider === "paypal" || order.provider === "stripe") ? (
+                            <form action={syncOrderRefundStatus}>
+                              <input type="hidden" name="id" value={order.id} />
+                              <button
+                                type="submit"
+                                className="text-left text-[11px] font-medium text-amber-700 underline-offset-2 hover:underline dark:text-amber-300"
+                              >
+                                {locale === "de" ? "Erstattung prüfen (PayPal/Stripe)" : "Sync refund (PayPal/Stripe)"}
+                              </button>
+                            </form>
+                          ) : null}
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))

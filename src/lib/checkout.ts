@@ -626,31 +626,37 @@ export async function markOrderRefunded(input: {
   provider: PaymentProvider;
   providerOrderId?: string | null;
   providerSessionId?: string | null;
+  providerPaymentId?: string | null;
   providerStatus?: string | null;
   fullyRefunded: boolean;
 }) {
-  if (!input.orderId && !input.providerOrderId && !input.providerSessionId) throw new Error("Missing order reference");
+  if (!input.orderId && !input.providerOrderId && !input.providerSessionId && !input.providerPaymentId) {
+    throw new Error("Missing order reference");
+  }
   return withTransaction(async (client) => {
     const result = await client.query(
       `UPDATE orders
        SET payment_status = $6,
            provider_order_id = COALESCE(provider_order_id, $3),
            provider_session_id = COALESCE(provider_session_id, $4),
+           provider_payment_id = COALESCE(provider_payment_id, $8),
            status = CASE WHEN $7::boolean THEN 'cancelled' ELSE status END,
            cancelled_at = CASE WHEN $7::boolean THEN COALESCE(cancelled_at, now()) ELSE cancelled_at END,
            provider_status = COALESCE($5, provider_status), updated_at = now()
        WHERE provider = $1 AND (
          ($2::uuid IS NOT NULL AND id = $2
-           AND ($3::text IS NULL OR provider_order_id IS NULL OR provider_order_id = $3)
-           AND ($4::text IS NULL OR provider_session_id IS NULL OR provider_session_id = $4))
+           AND ($3::text IS NULL OR provider_order_id IS NULL OR provider_order_id = $3 OR provider_payment_id = $3)
+           AND ($4::text IS NULL OR provider_session_id IS NULL OR provider_session_id = $4)
+           AND ($8::text IS NULL OR provider_payment_id IS NULL OR provider_payment_id = $8))
          OR
-         ($2::uuid IS NULL AND ($3::text IS NOT NULL OR $4::text IS NOT NULL)
-           AND ($3::text IS NULL OR provider_order_id = $3)
-           AND ($4::text IS NULL OR provider_session_id = $4))
+         ($2::uuid IS NULL AND ($3::text IS NOT NULL OR $4::text IS NOT NULL OR $8::text IS NOT NULL)
+           AND ($3::text IS NULL OR provider_order_id = $3 OR provider_payment_id = $3)
+           AND ($4::text IS NULL OR provider_session_id = $4)
+           AND ($8::text IS NULL OR provider_payment_id = $8))
        )
          AND payment_status IN ('paid', 'partially_refunded')
        RETURNING id`,
-      [input.provider, input.orderId ?? null, input.providerOrderId ?? null, input.providerSessionId ?? null, input.providerStatus ?? null, input.fullyRefunded ? "refunded" : "partially_refunded", input.fullyRefunded],
+      [input.provider, input.orderId ?? null, input.providerOrderId ?? null, input.providerSessionId ?? null, input.providerStatus ?? null, input.fullyRefunded ? "refunded" : "partially_refunded", input.fullyRefunded, input.providerPaymentId ?? null],
     );
     if (input.fullyRefunded) {
       for (const order of result.rows) await releaseCampaignRedemption(client, String(order.id));
@@ -664,25 +670,28 @@ export async function isOrderInProviderState(input: {
   orderId?: string | null;
   providerOrderId?: string | null;
   providerSessionId?: string | null;
+  providerPaymentId?: string | null;
   statuses?: string[];
   paymentStatuses?: string[];
 }): Promise<boolean> {
-  if (!input.orderId && !input.providerOrderId && !input.providerSessionId) return false;
+  if (!input.orderId && !input.providerOrderId && !input.providerSessionId && !input.providerPaymentId) return false;
   const result = await query(
     `SELECT 1 FROM orders
      WHERE provider = $1 AND (
        ($2::uuid IS NOT NULL AND id = $2
-         AND ($3::text IS NULL OR provider_order_id = $3)
-         AND ($4::text IS NULL OR provider_session_id = $4))
+         AND ($3::text IS NULL OR provider_order_id = $3 OR provider_payment_id = $3)
+         AND ($4::text IS NULL OR provider_session_id = $4)
+         AND ($7::text IS NULL OR provider_payment_id = $7))
        OR
-       ($2::uuid IS NULL AND ($3::text IS NOT NULL OR $4::text IS NOT NULL)
-         AND ($3::text IS NULL OR provider_order_id = $3)
-         AND ($4::text IS NULL OR provider_session_id = $4))
+       ($2::uuid IS NULL AND ($3::text IS NOT NULL OR $4::text IS NOT NULL OR $7::text IS NOT NULL)
+         AND ($3::text IS NULL OR provider_order_id = $3 OR provider_payment_id = $3)
+         AND ($4::text IS NULL OR provider_session_id = $4)
+         AND ($7::text IS NULL OR provider_payment_id = $7))
      )
        AND ($5::text[] IS NULL OR status = ANY($5::text[]))
        AND ($6::text[] IS NULL OR payment_status = ANY($6::text[]))
      LIMIT 1`,
-    [input.provider, input.orderId ?? null, input.providerOrderId ?? null, input.providerSessionId ?? null, input.statuses?.length ? input.statuses : null, input.paymentStatuses?.length ? input.paymentStatuses : null],
+    [input.provider, input.orderId ?? null, input.providerOrderId ?? null, input.providerSessionId ?? null, input.statuses?.length ? input.statuses : null, input.paymentStatuses?.length ? input.paymentStatuses : null, input.providerPaymentId ?? null],
   );
   return Boolean(result.rows[0]);
 }
