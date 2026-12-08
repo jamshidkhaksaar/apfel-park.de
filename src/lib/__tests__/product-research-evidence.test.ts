@@ -24,6 +24,12 @@ describe('official research evidence gates', () => {
     expect(modelSpecificResearchSource({ ...source, title: '11" iPad Pro (M4) - Technische Daten - Apple Support (DE)' }, 'iPad Pro 13"')).toBe(false);
     expect(modelSpecificResearchSource({ ...source, title: 'iPad Pro - Apple (DE)' }, 'iPad Pro 13"')).toBe(false);
     expect(preferredResearchUrls('Apple', 'iPhone 17 Pro Max')).toEqual(['https://support.apple.com/de-de/125091']);
+    expect(preferredResearchUrls('Apple', 'iPhone 17 Pro')).toEqual(['https://support.apple.com/de-de/125090']);
+    expect(preferredResearchUrls('Apple', 'iPhone 17')).toEqual(['https://support.apple.com/de-de/125089']);
+    expect(preferredResearchUrls('Apple', 'iPhone Air')).toEqual(['https://support.apple.com/de-de/125092']);
+    expect(preferredResearchUrls('Apple', 'iPhone 17 Air')).toEqual(['https://support.apple.com/de-de/125092']);
+    expect(preferredResearchUrls('Apple', 'iPhone 16 Pro')).toEqual(['https://support.apple.com/de-de/121031']);
+    expect(preferredResearchUrls('Apple', 'iPhone 16e')).toEqual(['https://support.apple.com/de-de/122208']);
     expect(preferredResearchUrls('Apple', 'iPad Pro 13')).toEqual(['https://support.apple.com/de-de/119891', 'https://www.apple.com/de/ipad-pro/specs/']);
     expect(preferredResearchUrls('Apple', 'iPhone 18 Pro Max')).toEqual([]);
     expect(preferredResearchUrls('Lenovo', 'Lenovo ThinkPad T14 G6')).toEqual([
@@ -287,5 +293,56 @@ describe('fresh source generation pipeline', () => {
     await expect(researchProductFromOfficialPages({ query: 'iPhone 17 Pro Max' })).rejects.toThrow('official_sources_unavailable');
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(fetcher.mock.calls.filter(([url]) => String(url).includes('generativelanguage.googleapis.com'))).toHaveLength(1);
+  });
+  it('falls back to plain-text Google Search grounding when initial JSON discovery returns no grounding chunks and dead URLs', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'synthetic-test-key');
+    let geminiCalls = 0;
+    const samsungUrl = 'https://www.samsung.com/de/smartphones/galaxy-s25-ultra/specs/';
+    const samsungText = 'Samsung Galaxy S25 Ultra technische Daten Display 6,9 Zoll AMOLED. '.repeat(12);
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (String(url).startsWith('https://generativelanguage.googleapis.com/')) {
+        geminiCalls += 1;
+        if (geminiCalls === 1) {
+          return Response.json({
+            candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ brand: 'Samsung', model: 'Galaxy S25 Ultra', urls: ['https://www.samsung.com/de/dead-url/'] }) }] } }],
+          });
+        }
+        if (geminiCalls === 2) {
+          return Response.json({
+            candidates: [{
+              finishReason: 'STOP',
+              content: { parts: [{ text: `Official specs: ${samsungUrl}` }] },
+              groundingMetadata: { groundingChunks: [{ web: { uri: samsungUrl } }] },
+            }],
+          });
+        }
+        return Response.json({
+          candidates: [{
+            finishReason: 'STOP',
+            content: {
+              parts: [{
+                text: JSON.stringify({
+                  title: 'Samsung Galaxy S25 Ultra',
+                  description: 'Das Smartphone bietet ein helles Display und eine starke Kamera für den Alltag.',
+                  brand: 'Samsung',
+                  model: 'Galaxy S25 Ultra',
+                  category: 'smartphones',
+                  specs: [{ label: 'Display', value: '6,9 Zoll AMOLED' }],
+                }),
+              }],
+            },
+          }],
+        });
+      }
+      if (String(url) === samsungUrl) {
+        return new Response(`<title>Galaxy S25 Ultra - Technische Daten | Samsung DE</title><main>${samsungText}</main>`, { headers: { 'content-type': 'text/html' } });
+      }
+      return new Response('', { status: 404 });
+    }));
+    const result = await researchProductFromOfficialPages({ query: 'Samsung Galaxy S25 Ultra', condition: 'new' });
+    expect(geminiCalls).toBe(3);
+    expect(result.brand).toBe('Samsung');
+    expect(result.model).toBe('Galaxy S25 Ultra');
+    expect(result.researchSources?.[0].url).toBe(samsungUrl);
   });
 });
