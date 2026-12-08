@@ -1192,3 +1192,63 @@ export const sendCustomerInvoiceEmail = async (data: {
   identity: 'noreply', replyTo: siteInfo.email,
   attachments: [{ filename: data.filename, content: data.pdf, contentType: 'application/pdf' }],
 });
+
+export const sendMobileOrderRecoveryEmail = async (data: {
+  to: string;
+  orderNumber: string;
+  webRecoveryUrl: string;
+  appDeepLink: string;
+}): Promise<EmailSendResult> => {
+  const safeOrder = escapeHtml(data.orderNumber);
+  const safeWebUrl = escapeHtml(data.webRecoveryUrl);
+  const safeAppUrl = escapeHtml(data.appDeepLink);
+  const subject = `Zugangslink zu deiner Bestellung ${data.orderNumber} | Apfel Park`;
+  const text = [
+    `Hallo,`,
+    ``,
+    `du hast einen Zugangslink für deine Bestellung ${data.orderNumber} bei Apfel Park angefordert.`,
+    ``,
+    `Bestellung öffnen (gültig für 48 Stunden):`,
+    data.webRecoveryUrl,
+    ``,
+    `Direkt in der Apfel Park App öffnen:`,
+    data.appDeepLink,
+    ``,
+    `Falls du diese Anfrage nicht gestellt hast, kannst du diese E-Mail ignorieren.`,
+    ``,
+    `Fragen? ${siteInfo.email} · ${siteInfo.phone}`,
+    legalIdentityText("de"),
+  ].join("\n");
+
+  const html = `
+    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#1A1815;line-height:1.6;">
+      <h2 style="margin:0 0 12px;color:#1A1815;">Dein Zugangslink zu Bestellung ${safeOrder}</h2>
+      <p>Mit dem folgenden Link kannst du deinen Bestellstatus und Beleg 48 Stunden lang direkt öffnen:</p>
+      <p style="margin:20px 0;">
+        <a href="${safeWebUrl}" style="display:inline-block;background:#D49E42;color:#1A1815;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:700;">
+          Bestellung ${safeOrder} öffnen
+        </a>
+      </p>
+      <p style="font-size:13px;color:#5C564E;">
+        Direkt in der App öffnen: <a href="${safeAppUrl}" style="color:#8A6322;">${safeAppUrl}</a>
+      </p>
+      <p style="font-size:13px;color:#5C564E;">
+        Falls du diese Anfrage nicht gestellt hast, kannst du diese E-Mail einfach ignorieren.
+      </p>
+      <p style="font-size:12px;color:#777;margin-top:24px;border-top:1px solid #E8E1D5;padding-top:12px;">
+        ${escapeHtml(legalIdentityText("de"))}<br />
+        ${escapeHtml(siteInfo.email)} · ${escapeHtml(siteInfo.phone)}
+      </p>
+    </div>
+  `;
+
+  return sendTransactionalEmail({
+    to: data.to,
+    subject,
+    text,
+    html,
+    identity: "noreply",
+    replyTo: siteInfo.email,
+  });
+};
+
