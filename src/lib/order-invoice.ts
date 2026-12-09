@@ -1,12 +1,15 @@
 import { businessIdentity } from '@/lib/business-identity';
 import { isValidEmail } from '@/lib/security';
 
+export const SMALL_INVOICE_MAX_CENTS = 25000;
+
 export type InvoiceTaxMode = 'standard' | 'margin';
 export type InvoiceAddress = { name: string; line1: string; line2: string; postalCode: string; city: string; country: string };
 export type InvoiceSettings = { approvedAt: string | null; taxId: string; taxConfirmed: boolean };
 export type InvoiceOrder = {
   id: string; order_number: number | null; payment_status: string; status: string;
   customer_name: string; customer_email: string; customer_address: Record<string, unknown> | null;
+  shipping_method?: string | null;
   paid_at: string | null; provider: string | null; checkout_locale: string | null; currency: string;
   subtotal_amount: string | number; shipping_amount: string | number; discount_amount: string | number;
   total_amount: string | number; vat_rate: string | number; vat_amount: string | number;
@@ -48,7 +51,7 @@ export const normalizeInvoiceAddress = (value: unknown, name = ''): InvoiceAddre
 };
 
 export const buildInvoiceSnapshot = (order: InvoiceOrder, settings: InvoiceSettings, options: {
-  number: string; supplyDate: string; taxMode: InvoiceTaxMode; billingAddress?: unknown; preview?: boolean;
+  number: string; supplyDate: string; taxMode: InvoiceTaxMode; billingAddress?: unknown; preview?: boolean; locale?: 'de' | 'en';
 }): InvoiceSnapshot => {
   if (order.payment_status !== 'paid' || ['cancelled', 'refunded'].includes(order.status) || !order.paid_at) throw new Error('Only successfully paid orders can be invoiced');
   if (order.currency !== 'EUR') throw new Error('Only EUR invoices are supported');
@@ -56,8 +59,6 @@ export const buildInvoiceSnapshot = (order: InvoiceOrder, settings: InvoiceSetti
   if (!options.preview && (!settings.approvedAt || !settings.taxConfirmed || !settings.taxId)) throw new Error('Invoice design and seller tax details must be approved first');
   const issueDate = invoiceDate();
   if (options.supplyDate && (!validDate(options.supplyDate) || options.supplyDate > issueDate)) throw new Error('Confirm the actual supply date before issuing the invoice');
-  const customer = normalizeInvoiceAddress(options.billingAddress ?? order.customer_address, order.customer_name);
-  if (!customer.name || !customer.line1 || !customer.postalCode || !customer.city) throw new Error('Complete billing name and address are required');
   if (!Array.isArray(order.items) || !order.items.length || order.items.length > 200) throw new Error('Invalid order items');
   const lines = order.items.map((value: unknown) => {
     if (!value || typeof value !== 'object') throw new Error('Invalid order line');
@@ -73,6 +74,15 @@ export const buildInvoiceSnapshot = (order: InvoiceOrder, settings: InvoiceSetti
   const discountCents = cents(order.discount_amount ?? 0);
   const totalCents = cents(order.total_amount);
   if (lines.reduce((sum, line) => sum + line.grossCents, 0) !== subtotalCents || discountCents > subtotalCents || subtotalCents + shippingCents - discountCents !== totalCents || totalCents <= 0) throw new Error('Stored order totals do not reconcile');
+  const rawCustomer = normalizeInvoiceAddress(options.billingAddress ?? order.customer_address, order.customer_name);
+  const hasAnyStreetField = Boolean(rawCustomer.line1 || rawCustomer.line2 || rawCustomer.postalCode || rawCustomer.city);
+  const hasCompleteAddress = Boolean(rawCustomer.line1 && rawCustomer.postalCode && rawCustomer.city);
+  // German § 33 UStDV (Kleinbetragsrechnung <= 250 EUR): recipient street address is
+  // not legally required (e.g. in-store pickup orders without a shipping address).
+  // Above 250 EUR (§ 14 Abs. 4 UStG) or if a partial address is entered, require all fields.
+  const smallInvoiceWithoutAddress = totalCents <= SMALL_INVOICE_MAX_CENTS && !hasAnyStreetField;
+  if (!rawCustomer.name || (!smallInvoiceWithoutAddress && !hasCompleteAddress)) throw new Error('Complete billing name and address are required');
+  const customer: InvoiceAddress = smallInvoiceWithoutAddress ? { ...rawCustomer, country: '' } : rawCustomer;
   if (options.taxMode === 'margin' && lines.some(line => line.condition !== 'used')) throw new Error('Margin mode requires exclusively used goods; mixed orders need accounting review');
   const vatRateBps = Math.round(Number(order.vat_rate) * 10000);
   if (!Number.isInteger(vatRateBps) || vatRateBps <= 0 || vatRateBps > 10000) throw new Error('Confirm the order VAT rate');
@@ -80,9 +90,12 @@ export const buildInvoiceSnapshot = (order: InvoiceOrder, settings: InvoiceSetti
   const vatCents = netCents === null ? null : totalCents - netCents;
   if (options.taxMode === 'standard' && Math.abs(cents(order.vat_amount) - (vatCents ?? 0)) > 1) throw new Error('Stored VAT needs accounting review');
   const a = businessIdentity.address;
+  const resolvedLocale: 'de' | 'en' = options.locale === 'de' || options.locale === 'en'
+    ? options.locale
+    : (order.checkout_locale === 'en' ? 'en' : 'de');
   return { version: 1, preview: options.preview === true, number: options.number, orderId: order.id,
     orderLabel: order.order_number ? `A-${order.order_number}` : order.id.slice(0, 8), issueDate,
-    kind: options.supplyDate ? 'sale' : 'advance', supplyDate: options.supplyDate || invoiceDate(new Date(order.paid_at)), paidDate: invoiceDate(new Date(order.paid_at)), locale: order.checkout_locale === 'en' ? 'en' : 'de',
+    kind: options.supplyDate ? 'sale' : 'advance', supplyDate: options.supplyDate || invoiceDate(new Date(order.paid_at)), paidDate: invoiceDate(new Date(order.paid_at)), locale: resolvedLocale,
     customer, email: order.customer_email, paymentMethod: order.provider === 'paypal' ? 'PayPal' : order.provider === 'stripe' ? 'Karte / Card' : text(order.provider) || 'Online',
     issuer: { name: businessIdentity.tradingName, owner: businessIdentity.legalOwner,
       address: `${a.street}, ${a.postalCode} ${a.city}, Deutschland`, taxId: settings.taxId || 'VORSCHAU · Steuer-ID noch bestätigen', email: businessIdentity.email, phone: businessIdentity.phones.store.de, website: businessIdentity.website },

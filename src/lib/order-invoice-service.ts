@@ -4,11 +4,12 @@ import { sendCustomerInvoiceEmail } from '@/lib/email';
 import { buildInvoiceSnapshot, invoiceDate, normalizeInvoiceSettings, type InvoiceOrder, type InvoiceSettings, type InvoiceSnapshot } from '@/lib/order-invoice';
 import { renderOrderInvoicePdf } from '@/lib/order-invoice-pdf';
 import { buildCustomerInvoiceEmail } from '@/lib/order-invoice-template';
+import { isValidEmail } from '@/lib/security';
 
 export const INVOICE_TEMPLATE_VERSION = 'invoice-v1';
 const settingsKey = 'customer_invoice_settings';
 export type IssuedInvoice = { id: string; invoice_number: string; snapshot: InvoiceSnapshot; pdf_content: Buffer; pdf_sha256: string; email_sent_at: string | null; email_claimed_at: string | null; email_last_error: string | null; issued_at: string };
-export type InvoiceIssueOptions = { supplyDate: string; billingAddress?: unknown };
+export type InvoiceIssueOptions = { supplyDate: string; billingAddress?: unknown; locale?: 'de' | 'en'; recipientEmail?: string; customEmailNote?: string };
 const normalizeSettings = (value: unknown): InvoiceSettings => {
   const settings = normalizeInvoiceSettings(value);
   if (!value || typeof value !== 'object' || (value as Record<string, unknown>).approvedVersion !== INVOICE_TEMPLATE_VERSION) settings.approvedAt = null;
@@ -29,7 +30,7 @@ export const getIssuedCustomerInvoice = async (orderId: string): Promise<IssuedI
   return result.rows[0] as IssuedInvoice | undefined ?? null;
 };
 export const getInvoiceOrder = async (orderId: string): Promise<InvoiceOrder | null> => {
-  const result = await query('SELECT id,order_number,payment_status,status,customer_name,customer_email,customer_address,paid_at,provider,checkout_locale,currency,subtotal_amount,shipping_amount,discount_amount,total_amount,vat_rate,vat_amount,items FROM orders WHERE id=$1', [orderId]);
+  const result = await query('SELECT id,order_number,payment_status,status,customer_name,customer_email,customer_address,shipping_method,paid_at,provider,checkout_locale,currency,subtotal_amount,shipping_amount,discount_amount,total_amount,vat_rate,vat_amount,items FROM orders WHERE id=$1', [orderId]);
   return result.rows[0] as InvoiceOrder | undefined ?? null;
 };
 export const previewCustomerInvoice = async (orderId: string, options: InvoiceIssueOptions): Promise<Buffer> => {
@@ -39,6 +40,8 @@ export const previewCustomerInvoice = async (orderId: string, options: InvoiceIs
   return renderOrderInvoicePdf(snapshot);
 };
 export const issueAndSendCustomerInvoice = async (orderId: string, actorId: string | null, options: InvoiceIssueOptions, resend = false): Promise<{ number: string; alreadySent: boolean }> => {
+  const recipientOverride = options.recipientEmail?.trim() || '';
+  if (recipientOverride && !isValidEmail(recipientOverride)) throw new Error('Enter a valid recipient email address');
   const claimToken = randomUUID();
   const invoice = await withTransaction(async client => {
     const settingsResult = await client.query('SELECT value FROM store_settings WHERE key=$1 FOR UPDATE', [settingsKey]);
@@ -58,6 +61,7 @@ export const issueAndSendCustomerInvoice = async (orderId: string, actorId: stri
       const inserted = await client.query(`INSERT INTO customer_order_invoices(sequence_number,order_id,invoice_number,snapshot,pdf_content,pdf_sha256,issued_by)
         OVERRIDING SYSTEM VALUE VALUES($1,$2,$3,$4::jsonb,$5,$6,$7) RETURNING *`, [sequence.rows[0].number, orderId, number, JSON.stringify(snapshot), pdf, createHash('sha256').update(pdf).digest('hex'), actorId]);
       saved = inserted.rows[0] as IssuedInvoice;
+      await client.query(`UPDATE orders SET metadata = COALESCE(metadata, '{}'::jsonb) - 'invoiceAutoLastError' WHERE id = $1`, [orderId]);
     }
     if (saved.email_sent_at && !resend) return { invoice: saved, alreadySent: true };
     // Never automatically reclaim an uncertain SMTP send: a person must inspect it.
@@ -68,8 +72,9 @@ export const issueAndSendCustomerInvoice = async (orderId: string, actorId: stri
   if (invoice.alreadySent) return { number: invoice.invoice.invoice_number, alreadySent: true };
   const saved = invoice.invoice;
   if (createHash('sha256').update(saved.pdf_content).digest('hex') !== saved.pdf_sha256) throw new Error('Invoice document integrity check failed');
-  const content = buildCustomerInvoiceEmail(saved.snapshot);
-  const result = await sendCustomerInvoiceEmail({ to: saved.snapshot.email, ...content, pdf: saved.pdf_content, filename: `${saved.invoice_number}.pdf` });
+  const deliveryEmail = recipientOverride || saved.snapshot.email;
+  const content = buildCustomerInvoiceEmail(saved.snapshot, options.customEmailNote);
+  const result = await sendCustomerInvoiceEmail({ to: deliveryEmail, ...content, pdf: saved.pdf_content, filename: `${saved.invoice_number}.pdf` });
   if (!result.success) {
     await query('UPDATE customer_order_invoices SET email_last_error=$3 WHERE id=$1 AND email_claim_token=$2', [saved.id, claimToken, (result.error || 'Email failed').slice(0, 500)]);
     // Preserve the claim until delivery is reviewed; SMTP failures can be ambiguous.

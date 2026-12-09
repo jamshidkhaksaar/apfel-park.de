@@ -26,7 +26,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!uuid.test(id)) return NextResponse.json({ error: 'Invalid order' }, { status: 400 });
   try {
     const data = await request.json() as Record<string, unknown>;
-    const options = { supplyDate: typeof data.supplyDate === 'string' ? data.supplyDate : '', billingAddress: data.billingAddress };
+    const locale: 'de' | 'en' | undefined = data.locale === 'de' ? 'de' : data.locale === 'en' ? 'en' : undefined;
+    const recipientEmail = typeof data.recipientEmail === 'string' && data.recipientEmail.trim() ? data.recipientEmail.trim() : undefined;
+    const options = { supplyDate: typeof data.supplyDate === 'string' ? data.supplyDate : '', billingAddress: data.billingAddress, locale, recipientEmail };
     if (data.action === 'preview') {
       const pdf = await previewCustomerInvoice(id, options);
       return new NextResponse(new Uint8Array(pdf), { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="invoice-draft.pdf"', 'Cache-Control': 'private, no-store' } });

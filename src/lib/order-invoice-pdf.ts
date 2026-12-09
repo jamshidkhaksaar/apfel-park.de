@@ -50,7 +50,9 @@ export const renderOrderInvoicePdf = async (invoice: InvoiceSnapshot): Promise<B
     rule(start + 87);
     const metaY = start + 106;
     write(l.billTo, 42, metaY, 268, 8, true, gold);
-    const address = [invoice.customer.name, invoice.customer.line1, invoice.customer.line2, `${invoice.customer.postalCode} ${invoice.customer.city}`, invoice.customer.country].filter(Boolean);
+    const cityLine = [invoice.customer.postalCode, invoice.customer.city].filter(Boolean).join(' ');
+    const hasStreet = Boolean(invoice.customer.line1 || invoice.customer.line2 || cityLine);
+    const address = [invoice.customer.name, invoice.customer.line1, invoice.customer.line2, cityLine, hasStreet ? invoice.customer.country : ''].filter(Boolean);
     let addressY = metaY + 19;
     for (const [i, line] of address.entries()) {
       write(line, 42, addressY, 255, i === 0 ? 11 : 9.5, i === 0);
