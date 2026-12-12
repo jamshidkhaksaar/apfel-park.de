@@ -12,6 +12,7 @@ import DeviceQuoteForm from "./DeviceQuoteForm";
 import HeaderSearch from "./HeaderSearch";
 import { headerLogoSizes } from '@/lib/store-image-sizes';
 import Logo from "./Logo";
+import { holidayNavbarActive, subscribeHolidayNavbar } from "@/lib/holiday-navbar";
 import ThemeToggle from "./ThemeToggle";
 import TrackedLink from "./TrackedLink";
 import { BlackFridayMark } from "./black-friday/BlackFridayMotion";
@@ -45,6 +46,7 @@ export default function SiteHeader({
   const shrinkAt = 80;
   const expandAt = 40;
   const pathname = usePathname();
+  const holiday = useSyncExternalStore(subscribeHolidayNavbar, holidayNavbarActive, () => false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
@@ -218,8 +220,10 @@ export default function SiteHeader({
       {/* Main Navigation */}
       <div className="container-page relative z-10 flex items-start">
         <div className="relative flex flex-1 items-center navbar-border navbar-shell bg-black/40 backdrop-blur-xl backdrop-saturate-150 shadow-lg">
-          <div className="navbar-logo-slot flex shrink-0 items-center justify-center pl-1" suppressHydrationWarning>
+          {holiday && <span className="navbar-snow" aria-hidden="true" />}
+          <div className="navbar-logo-slot relative flex shrink-0 items-center justify-center pl-1" suppressHydrationWarning>
             <Logo href={`/${lang}`} size="xl" className="navbar-logo" sizes={headerLogoSizes} priority />
+            {holiday && <span className="navbar-evergreen" aria-hidden="true" />}
           </div>
           {campaign ? (
             // Phones show the campaign in the full-width Black Week bar under the

@@ -939,6 +939,70 @@ html[data-header-reflowed] .site-header {
   box-shadow: none;
 }
 
+.navbar-evergreen {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 124%;
+  background: url("/branding/holiday-evergreen.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+
+.navbar-snow + .navbar-logo-slot {
+  margin-right: calc((var(--nav-bar-height) - var(--nav-logo-inset)) * 0.24);
+}
+
+.site-header.is-scrolled .navbar-snow + .navbar-logo-slot {
+  margin-right: calc((var(--nav-bar-height-scrolled) - var(--nav-logo-inset)) * 0.24);
+}
+
+.navbar-snow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  color: #f3faff;
+}
+
+[data-theme="mono"] .navbar-snow {
+  color: #7893a8;
+}
+
+.navbar-snow::before,
+.navbar-snow::after {
+  content: "";
+  position: absolute;
+  inset: -92px -14px 0;
+  opacity: 0.5;
+  background:
+    radial-gradient(circle at 12% 25%, currentColor 0.8px, transparent 1.8px),
+    radial-gradient(circle at 38% 64%, currentColor 1px, transparent 2px),
+    radial-gradient(circle at 74% 12%, currentColor 0.6px, transparent 1.5px),
+    radial-gradient(circle at 91% 81%, currentColor 0.7px, transparent 1.6px);
+  background-size: 196px 92px;
+  animation: navbar-snowfall 6s linear infinite;
+}
+
+.navbar-snow::after {
+  opacity: 0.3;
+  background-size: 157px 92px;
+  background-position: 32px 44px;
+  animation-duration: 9s;
+  animation-delay: -3s;
+}
+
+@keyframes navbar-snowfall {
+  from { transform: translate(0, 0); }
+  50% { transform: translate(10px, 46px); }
+  to { transform: translate(0, 92px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navbar-snow::before,
+  .navbar-snow::after {
+    animation: none;
+  }
+}
+
 [data-theme="mono"] .navbar-shell {
   border-color: rgba(0, 0, 0, 0.08);
 }
