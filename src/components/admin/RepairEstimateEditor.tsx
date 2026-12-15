@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { BufferedDecimalInput, BufferedIntInput } from "@/components/admin/BufferedNumericInputs";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
@@ -292,8 +293,8 @@ export default function RepairEstimateEditor({
             </div>
             <div className="mt-4 space-y-3">{payload.items.map((item) => <div key={item.id} className="grid gap-3 rounded-xl border border-border/60 bg-background/40 p-3 sm:grid-cols-[minmax(0,1fr)_80px_150px_auto]">
               <div><label className={labelClass}>{t.description}</label><input className={fieldClass} value={item.description} onChange={(e) => changeItem(item.id, { description: e.target.value })} /></div>
-              <div><label className={labelClass}>{t.qty}</label><input type="number" min="1" max="100" className={fieldClass} value={item.quantity} onChange={(e) => changeItem(item.id, { quantity: Math.max(1, Number(e.target.value) || 1) })} /></div>
-              <div><label className={labelClass}>{t.grossUnit}</label><input inputMode="decimal" className={fieldClass} value={(item.grossUnitCents / 100).toFixed(2)} onChange={(e) => changeItem(item.id, { grossUnitCents: Math.max(0, Math.round((Number(e.target.value.replace(",", ".")) || 0) * 100)) })} /></div>
+              <div><label className={labelClass}>{t.qty}</label><BufferedIntInput min={1} max={100} className={fieldClass} value={item.quantity} onChange={(quantity) => changeItem(item.id, { quantity })} ariaLabel={t.qty} /></div>
+              <div><label className={labelClass}>{t.grossUnit}</label><BufferedDecimalInput locale={locale} fixedDecimals min={0} max={100000} className={fieldClass} value={item.grossUnitCents / 100} onChange={(euros) => changeItem(item.id, { grossUnitCents: Math.max(0, Math.round(euros * 100)) })} ariaLabel={t.grossUnit} /></div>
               <button type="button" className="self-end rounded-xl border border-red-400/25 px-3 py-2.5 text-xs text-red-300 hover:bg-red-400/10" onClick={() => setPayload((current) => ({ ...current, items: current.items.filter((row) => row.id !== item.id) }))}>{t.remove}</button>
             </div>)}</div>
             <button type="button" className="mt-4 text-sm font-semibold text-gold hover:text-foreground" onClick={addCustomItem}>+ {t.addCustom}</button>

@@ -17,6 +17,7 @@ import { getEffectiveCampaign } from "@/lib/seasonal-theme-server";
 
 import "./globals.css";
 import AppWrapper from "../components/AppWrapper";
+import NumericInputScrollGuard from "../components/NumericInputScrollGuard";
 import LanguageTransitionProvider from "../components/LanguageTransition";
 import ThemeProvider, { ThemeScript } from "../components/ThemeProvider";
 
@@ -206,6 +207,7 @@ export default async function RootLayout({
       <body
         className={`${inter.variable} ${soraDisplay.variable} bg-background font-sans text-foreground antialiased`}
       >
+        <NumericInputScrollGuard />
         <BrandingProvider branding={branding}>
           <ThemeProvider initialTheme={theme} locked={Boolean(season)}>
             <LanguageTransitionProvider>

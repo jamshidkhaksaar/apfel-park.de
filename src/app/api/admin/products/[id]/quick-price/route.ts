@@ -6,6 +6,7 @@ import { withTransaction } from "@/lib/db";
 import { productPriceUpdateForSku } from "@/lib/product-intake/apply";
 import { markOpenIntakeRunsStale } from "@/lib/product-intake/stale-runs";
 import { readSessionUserFromRequest } from "@/lib/session";
+import { notifyLivePriceChanged } from "@/lib/telegram-products/publish-approval";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -33,10 +34,12 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   try {
     const result = await withTransaction(async (db) => {
-      const found = await db.query("SELECT id, sku, variants FROM products WHERE id = $1 FOR UPDATE", [id]);
-      const product = found.rows[0] as { id: string; sku: string | null; variants: unknown } | undefined;
+      const found = await db.query("SELECT id, title, sku, price, is_active, variants FROM products WHERE id = $1 FOR UPDATE", [id]);
+      const product = found.rows[0] as { id: string; title: string; sku: string | null; price: string | number; is_active: boolean | null; variants: unknown } | undefined;
       if (!product) return { status: 404 as const };
       const variants = Array.isArray(product.variants) ? (product.variants as Array<Record<string, unknown>>) : [];
+      const matchedVariant = sku ? variants.find((v) => typeof v.sku === "string" && v.sku.trim().toLowerCase() === sku.toLowerCase()) : undefined;
+      const oldPrice = Number(matchedVariant?.price ?? product.price ?? 0);
 
       if (variants.length > 0) {
         const update = productPriceUpdateForSku(variants, sku, price);
@@ -62,12 +65,22 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         [id],
       );
       await markOpenIntakeRunsStale(id, "Price changed in the product list", db);
-      return { status: 200 as const };
+      return { status: 200 as const, title: product.title, isActive: Boolean(product.is_active), oldPrice };
     });
 
     if (result.status === 404) return NextResponse.json({ error: "Produkt nicht gefunden." }, { status: 404 });
     if (result.status === 409) {
       return NextResponse.json({ error: "Variante nicht gefunden – bitte Seite neu laden." }, { status: 409 });
+    }
+    if (result.isActive && Number.isFinite(result.oldPrice) && result.oldPrice !== price) {
+      void notifyLivePriceChanged({
+        productId: id,
+        title: result.title,
+        sku,
+        oldPrice: result.oldPrice,
+        newPrice: price,
+        actorEmail: user?.email ?? null,
+      }).catch((err) => console.error("[Admin quick price] Telegram FYI failed:", err));
     }
     return NextResponse.json({ success: true, price });
   } catch (error) {

@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { BufferedIntInput } from "@/components/admin/BufferedNumericInputs";
+import { parseFlexibleEuroAmount } from "@/lib/numeric-input";
 
 import { code128Width, encodeCode128B, isCode128BText } from "@/lib/barcode-code128";
 
@@ -237,10 +239,10 @@ export default function ProductLabelPrint({ data, defaultWarranty, locale = "de"
             </select>
           </label>
           <label className="text-xs font-semibold text-neutral-600">{t.price}
-            <input inputMode="decimal" defaultValue={String(data.price).replace(".", ",")} onChange={(event) => { const n = Number(event.target.value.replace(",", ".")); if (Number.isFinite(n) && n > 0) setPrice(n); }} className="mt-1 block w-24 rounded-lg border border-neutral-300 px-2 py-1.5 text-sm text-black" />
+            <input inputMode="decimal" defaultValue={String(data.price).replace(".", ",")} onChange={(event) => { const n = parseFlexibleEuroAmount(event.target.value); if (n !== null && n > 0) setPrice(n); }} className="mt-1 block w-24 rounded-lg border border-neutral-300 px-2 py-1.5 text-sm text-black" />
           </label>
           <label className="text-xs font-semibold text-neutral-600">{t.copies}
-            <input type="number" min={1} max={50} value={copies} onChange={(event) => setCopies(Math.min(50, Math.max(1, Number(event.target.value) || 1)))} className="mt-1 block w-20 rounded-lg border border-neutral-300 px-2 py-1.5 text-sm text-black" />
+            <BufferedIntInput min={1} max={50} value={copies} onChange={setCopies} className="mt-1 block w-20 rounded-lg border border-neutral-300 px-2 py-1.5 text-sm text-black" />
           </label>
           <button type="button" onClick={() => window.print()} className="ml-auto rounded-xl bg-black px-5 py-2.5 text-sm font-bold text-white">{t.print}</button>
         </div>

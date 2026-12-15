@@ -1,5 +1,7 @@
 import TelegramProductSubmissions, { type TelegramSubmissionView } from '@/components/admin/TelegramProductSubmissions';
 import TelegramSubmissionToasts from '@/components/admin/TelegramSubmissionToasts';
+import PublishApprovalsPanel from '@/components/admin/PublishApprovalsPanel';
+import { listDraftProductsForBatchApproval, listPublishApprovals } from '@/lib/telegram-products/publish-approval';
 import { listTelegramSubmissions } from '@/lib/telegram-products/repository';
 import CatalogStockSummary from "@/components/admin/CatalogStockSummary";
 import ProductDeleteButton from "@/components/admin/ProductDeleteButton";
@@ -237,7 +239,14 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
   ]);
   const wizardProducts = (wizardResult.rows as Array<{ id: string; title: string; brand: string | null; model: string | null; category: string | null; condition: string | null; sku: string | null; is_active: boolean | null }>);
   const isOwner = isProductIntakeOwner(user);
-  const telegramRows = view === 'catalog' ? [] : JSON.parse(JSON.stringify(await listTelegramSubmissions(view === 'history'))) as TelegramSubmissionView[];
+  const telegramRows = (view === 'catalog' || view === 'approvals') ? [] : JSON.parse(JSON.stringify(await listTelegramSubmissions(view === 'history'))) as TelegramSubmissionView[];
+  const pendingApprovalsCount = canManage
+    ? Number((await query(`SELECT count(*)::int AS c FROM product_publish_requests WHERE status = 'pending_approval'`)).rows[0]?.c ?? 0)
+    : 0;
+  const [approvalRequests, approvalDrafts] =
+    canManage && view === 'approvals'
+      ? await Promise.all([listPublishApprovals({ limit: 40 }), listDraftProductsForBatchApproval(60)])
+      : [[], []];
   const liveEnabled = process.env.PRODUCT_INTAKE_LIVE_ENABLED === "true" && process.env.PRODUCT_INTAKE_DEFAULT_MODE === "live";
   const loadedDetail = view === "intake" && intakeRuns[0] ? await getProductIntakeRunDetail(intakeRuns[0].id) : null;
   const secret = process.env.PRODUCT_INTAKE_PREVIEW_SECRET?.trim() ?? "";
@@ -301,8 +310,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
   return (
     <AdminShell title={dict.productsPage.title}>
       <AdminListMemory path="/admin/products" />
-      {isOwner ? <TelegramSubmissionToasts locale={locale} /> : null}
-      <ProductsWorkspaceTabs locale={locale} view={view} query={filterQuery} canManage={canManage}>
+      {canManage ? <TelegramSubmissionToasts locale={locale} /> : null}
+      <ProductsWorkspaceTabs locale={locale} view={view} query={filterQuery} canManage={canManage} pendingApprovalsCount={pendingApprovalsCount}>
       <div className="min-w-0 space-y-4">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -349,8 +358,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
           );
         })() : null}
 
-        {view !== "catalog" ? <TelegramProductSubmissions locale={locale} rows={telegramRows} history={view === "history"} isOwner={isOwner}/> : null}
-        {view === "intake" ? (
+        {view === "intake" || view === "history" ? <TelegramProductSubmissions locale={locale} rows={telegramRows} history={view === "history"} isOwner={isOwner}/> : null}
+        {view === "approvals" ? (
+          <PublishApprovalsPanel locale={locale} initialRequests={approvalRequests} initialDrafts={approvalDrafts} />
+        ) : view === "intake" ? (
           <>
             <div className={`rounded-2xl border p-4 ${liveEnabled ? "border-red-500/30 bg-red-500/5" : "border-amber-500/25 bg-amber-500/5"}`}>
               <p className="font-semibold text-foreground">{liveEnabled ? dict.productIntakePage.pipelineLive : dict.productIntakePage.pipelineShadow}</p>

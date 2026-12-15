@@ -6,6 +6,7 @@ import Link from "next/link";
 import { campaignDateForInput, campaignWindow, campaignErrorMessage } from "@/lib/campaign-dates";
 
 import RepairCampaignDates from "./RepairCampaignDates";
+import { BufferedDecimalInput } from "./BufferedNumericInputs";
 import WeeklyCampaignDays from './WeeklyCampaignDays';
 import { normalizeRepairRules, type RepairCampaignRules } from "@/lib/repair-campaign-rules";
 
@@ -154,8 +155,8 @@ export default function AdminCampaignManager({ locale }: { locale: "de" | "en" }
         <label className="text-sm text-muted">Beschreibung DE<textarea className={`${field} mt-1`} rows={3} value={value.description.de} onChange={(event) => setValue({ ...value, description: { ...value.description, de: event.target.value } })} /></label>
         <label className="text-sm text-muted">Description EN<textarea className={`${field} mt-1`} rows={3} value={value.description.en} onChange={(event) => setValue({ ...value, description: { ...value.description, en: event.target.value } })} /></label>
         <label className="text-sm text-muted">{de ? "Rabattart" : "Discount type"}<select className={`${field} mt-1`} value={value.discountType} onChange={(event) => setValue({ ...value, discountType: event.target.value === "fixed" ? "fixed" : "percent" })}><option value="percent">%</option><option value="fixed">EUR</option></select></label>
-        <label className="text-sm text-muted">{de ? "Rabattwert" : "Discount value"}<input type="number" min="0.01" step="0.01" className={`${field} mt-1`} value={value.discountValue} onChange={(event) => setValue({ ...value, discountValue: Number(event.target.value) })} /></label>
-        <label className="text-sm text-muted">{de ? "Mindestbestellwert" : "Minimum order"}<input type="number" min="0" step="0.01" className={`${field} mt-1`} value={value.minimumOrder} onChange={(event) => setValue({ ...value, minimumOrder: Number(event.target.value) })} /></label>
+        <label className="text-sm text-muted">{de ? "Rabattwert" : "Discount value"}<BufferedDecimalInput locale={locale} fixedDecimals={false} min={0.01} max={100000} className={`${field} mt-1`} value={value.discountValue} onChange={(discountValue) => setValue({ ...value, discountValue })} /></label>
+        <label className="text-sm text-muted">{de ? "Mindestbestellwert" : "Minimum order"}<BufferedDecimalInput locale={locale} fixedDecimals={false} min={0} max={100000} className={`${field} mt-1`} value={value.minimumOrder} onChange={(minimumOrder) => setValue({ ...value, minimumOrder })} /></label>
         <label className="text-sm text-muted">{de ? "Max. Einlösungen" : "Maximum redemptions"}<input type="number" min="1" className={`${field} mt-1`} value={value.maximumRedemptions ?? ""} onChange={(event) => setValue({ ...value, maximumRedemptions: event.target.value ? Number(event.target.value) : null })} /></label>
         <label className="text-sm text-muted">{de ? "Start (Hamburg)" : "Starts (Hamburg)"}<input type="datetime-local" className={`${field} mt-1`} value={value.startsAt} onChange={(event) => setValue({ ...value, startsAt: event.target.value })} /></label>
         <label className="text-sm text-muted">{de ? "Ende (Hamburg)" : "Ends (Hamburg)"}<input type="datetime-local" className={`${field} mt-1`} value={value.endsAt} onChange={(event) => setValue({ ...value, endsAt: event.target.value })} /></label>

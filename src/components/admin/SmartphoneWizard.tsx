@@ -389,7 +389,28 @@ export default function SmartphoneWizard({
       publishRetry.current = null;
       load(next);
       markAdminListsChanged();
-      setNotice('publishDone');
+      if (next.publishApproval?.status === 'pending_approval') {
+        const reqNo = next.publishApproval.requestNumber ? ` #${next.publishApproval.requestNumber}` : '';
+        const verdict = next.publishApproval.aiVerdict;
+        const warnCount = Array.isArray(next.publishApproval.issues) ? next.publishApproval.issues.length : 0;
+        const aiHint =
+          verdict === 'critical'
+            ? locale === 'de'
+              ? ` · 🚨 ${warnCount} AI-Warnung(en) im Telegram-Review`
+              : ` · 🚨 ${warnCount} AI warning(s) flagged for review`
+            : verdict === 'warnings'
+              ? locale === 'de'
+                ? ` · ⚠️ ${warnCount} AI-Hinweis(e)`
+                : ` · ⚠️ ${warnCount} AI note(s)`
+              : ' · ✅ AI-Check OK';
+        setNotice(
+          locale === 'de'
+            ? `⏳ Zur Freigabe an Safi & Jamshid gesendet (${reqNo.trim() || 'neu'})${aiHint}`
+            : `⏳ Sent to Safi & Jamshid for approval (${reqNo.trim() || 'new'})${aiHint}`,
+        );
+      } else {
+        setNotice('publishDone');
+      }
     } catch (e) {
       if (
         (e as { status?: number }).status &&
@@ -728,7 +749,17 @@ export default function SmartphoneWizard({
                     </div>
                     {e.configuration && Object.keys(e.configuration).length ? <dl className="mt-3 text-sm"><dt className="text-muted">{telegramText[locale].configuration}</dt>{Object.entries(e.configuration).map(([key,value])=><div key={key} className="flex flex-wrap justify-between gap-2"><dt>{key}</dt><dd>{value}</dd></div>)}</dl> : null}
                     <label className="mt-3 flex gap-2 text-sm"><input type="checkbox" checked={Boolean(e.individualPhotos)} onChange={event => updateEntry(e.id, { individualPhotos: event.target.checked })} />{locale === 'de' ? 'Eigene Fotos für diese Version verwenden' : 'Use separate photos for this version'}</label>
-                    <VersionOfferFields locale={locale} entry={e} presets={presets} chargerIncluded={Object.prototype.hasOwnProperty.call(e.details, 'chargerIncluded') ? e.details.chargerIncluded : shared.chargerIncluded} onChange={patch => updateEntry(e.id, patch)} />
+                    <VersionOfferFields
+                      locale={locale}
+                      entry={e}
+                      presets={presets}
+                      category={typeof shared.category === 'string' ? shared.category : undefined}
+                      siblingPrices={document.entries
+                        .filter((other) => other.id !== e.id && other.condition === e.condition && other.storage.trim().toLowerCase() === e.storage.trim().toLowerCase() && other.price > 0)
+                        .map((other) => other.price)}
+                      chargerIncluded={Object.prototype.hasOwnProperty.call(e.details, 'chargerIncluded') ? e.details.chargerIncluded : shared.chargerIncluded}
+                      onChange={patch => updateEntry(e.id, patch)}
+                    />
                     <div className="mt-4 flex flex-wrap gap-3">
                       {e.condition !== 'new' ? <button type="button" className="btn-secondary" disabled={document.entries.length >= 100} onClick={() => change(d => ({ ...d, entries: [...d.entries, newBatteryHealthOffer(e)] }))}>{cleanup.batteryTier}</button> : null}
                       <button

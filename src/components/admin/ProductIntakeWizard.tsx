@@ -567,7 +567,14 @@ export default function ProductIntakeWizard({
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || copy.saveFailed);
       setSavedId(payload.id ?? productId);
-      if (payload.resolution === "restocked") {
+      if (payload.pendingApproval) {
+        const reqNo = payload.requestNumber ? ` (#${payload.requestNumber})` : "";
+        setMessage(
+          locale === "de"
+            ? `⏳ Zur Freigabe an Safi & Jamshid gesendet${reqNo}. Das Produkt bleibt bis zur Freigabe im Entwurf.`
+            : `⏳ Sent to Safi & Jamshid for approval${reqNo}. The product stays in draft until approved.`,
+        );
+      } else if (payload.resolution === "restocked") {
         setMessage(
           `${copy.savedRestocked} (${payload.previousStock} → ${payload.newStock}, €${Number(payload.price).toFixed(2)})`,
         );

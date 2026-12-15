@@ -138,6 +138,7 @@ export const dispatchStatusForRun = (run: Pick<ProductIntakeRun, "status" | "mod
 
 export const workspaceViewFromParam = (value: string | null | undefined): ProductIntakeWorkspaceView => {
   const normalized = (value ?? "").trim().toLowerCase();
+  if (normalized === "approvals") return "approvals";
   if (normalized === "intake") return "intake";
   if (normalized === "history") return "history";
   return "catalog";

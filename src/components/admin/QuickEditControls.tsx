@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 
 import type { AdminLocale } from "@/lib/admin-i18n";
+import { parseFlexibleEuroAmount } from "@/lib/numeric-input";
 
 const euro = (locale: AdminLocale, value: number) =>
   value.toLocaleString(locale === "de" ? "de-DE" : "en-GB", { style: "currency", currency: "EUR" });
@@ -134,7 +135,7 @@ export function PriceControl({
   const [error, setError] = useState("");
   const [flash, setFlash] = useState(false);
   const [pending, start] = useTransition();
-  const parsed = Number(draft.replace(/\./g, isGerman ? "" : ".").replace(",", "."));
+  const parsed = parseFlexibleEuroAmount(draft) ?? NaN;
   const dirty = Number.isFinite(parsed) && Math.round(parsed * 100) !== Math.round(price * 100);
 
   const save = () => {

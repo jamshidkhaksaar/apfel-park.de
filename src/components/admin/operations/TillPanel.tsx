@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { BufferedIntInput } from '@/components/admin/BufferedNumericInputs';
 import type { OperationsCopy } from '@/lib/admin-i18n';
 import type { StockItem } from '@/lib/operations/types';
 import type { Mutate } from './StockActions';
@@ -29,9 +30,9 @@ export default function TillPanel({branchId,revision,copy,locale,mutate,busy,blo
     <div className="min-w-0 self-start xl:sticky xl:top-0"><Section title={copy.basket}>
       {lines.length ? <ul className="divide-y divide-border">{lines.map((line,index)=><li key={`${line.item.inventoryId}:${line.assetId ?? ''}`} className="py-3">
         <p className="text-sm font-medium">{line.item.title}</p><p className="mt-1 break-all text-xs text-muted">{line.item.sku}{line.assetId ? ' · '+copy.assets : ''}</p>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><label className="flex items-center gap-2 text-xs">{copy.quantity}<input type="number" min="1" max={line.assetId ? 1:line.item.available}
-          value={line.quantity} disabled={busy || Boolean(line.assetId)} aria-label={`${copy.quantity}: ${line.item.title}`} className="min-h-11 w-16 rounded-lg border border-border bg-background px-2"
-          onChange={e=>{const quantity=Number(e.target.value);if(Number.isInteger(quantity) && quantity>=1 && quantity<=line.item.available) setLines(old=>old.map((item,n)=>n===index ? {...item,quantity}:item));}} /></label><span className="text-sm tabular-nums">{money(line.item.priceCents,locale)}</span>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><label className="flex items-center gap-2 text-xs">{copy.quantity}<BufferedIntInput min={1} max={line.assetId ? 1 : Math.max(1, line.item.available)}
+          value={line.quantity} disabled={busy || Boolean(line.assetId)} ariaLabel={`${copy.quantity}: ${line.item.title}`} className="min-h-11 w-16 rounded-lg border border-border bg-background px-2"
+          onChange={(quantity) => setLines((old) => old.map((item, n) => (n === index ? { ...item, quantity } : item)))} /></label><span className="text-sm tabular-nums">{money(line.item.priceCents,locale)}</span>
           <button className={opsQuietButton} type="button" aria-label={`${copy.remove}: ${line.item.title}`} onClick={()=>setLines(old=>old.filter((_,n)=>n!==index))}>{copy.remove}</button></div>
       </li>)}</ul> : <p className="py-6 text-sm text-muted">{copy.basketEmpty}</p>}
       <div className="mt-4 flex justify-between border-t border-border pt-4 text-lg font-semibold"><span>{copy.total}</span><span className="tabular-nums">{money(lines.reduce((sum,line)=>sum+line.quantity*line.item.priceCents,0),locale)}</span></div>

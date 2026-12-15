@@ -11,6 +11,7 @@ import { query, withTransaction } from "@/lib/db";
 import { applyExactOfferUpdateInTransaction, canonicalOfferColor, canonicalOfferStorage, classifyCatalogOfferMatch, ensureModelFamilyMembership, findModelCatalogCandidates, normalizeBatteryTuple, type OfferCondition } from "@/lib/catalog-offer-resolution";
 import { validBatteryHealthRange } from "@/lib/product-offer-options";
 import { autoPublishProductPromotion } from "@/lib/marketing";
+import { submitProductsForPublishApproval } from "@/lib/telegram-products/publish-approval";
 import { sanitizeInput } from "@/lib/security";
 import { buildBaseSlug, uniquifySlug } from "@/lib/product-slug";
 import { conditionDetailsChanged } from "@/lib/product-condition";
@@ -42,7 +43,7 @@ const ensureAdmin = async (request: NextRequest) => {
     return { ok: false as const, response: csrf };
   }
 
-  return { ok: true as const, isEnglish, messages, actor: user!.id };
+  return { ok: true as const, isEnglish, messages, actor: user!.id, userEmail: user?.email ?? null };
 };
 
 const syncHomepageFeatured = async (productId: string, shouldFeature: boolean) => {
@@ -354,7 +355,7 @@ export async function POST(request: NextRequest) {
             product.title, product.subtitle, product.description, product.price, product.compareAtPrice,
             product.category, product.brand, product.model, product.sku, product.stock, product.slug,
             product.images, JSON.stringify(product.variants), product.featureBullets, JSON.stringify(product.specs),
-            product.isActive, product.condition, product.batteryHealth, product.hasRealProductPhotos, product.conditionNote,
+            false, product.condition, product.batteryHealth, product.hasRealProductPhotos, product.conditionNote,
             product.subcategory, product.mpn, product.gtin, JSON.stringify(product.manufacturer),
             JSON.stringify(product.euResponsiblePerson), product.safetyWarnings, product.safetyDocuments, product.eprelId,
             JSON.stringify(product.energyLabel), product.faq ? JSON.stringify(product.faq) : null, product.asin, product.ebayEpid,
@@ -424,23 +425,15 @@ export async function POST(request: NextRequest) {
       if (resolved.resolution !== "restocked") {
         await syncHomepageFeatured(resolved.id, Boolean(payload.isHomepageFeatured));
       }
-      const socialPublishing =
+      const approval =
         resolved.resolution !== "restocked" && resolved.isActive
-          ? await autoPublishProductPromotion(
-              {
-                id: resolved.id,
-                title: resolved.title,
-                subtitle: resolved.subtitle,
-                description: resolved.description,
-                slug: resolved.slug,
-                imageUrl: resolved.imageUrl,
-                price: resolved.price,
-                compareAtPrice: resolved.compareAtPrice,
-                locale: auth.isEnglish ? "en" : "de",
-              },
-              hasDiscountPrice(resolved.price, resolved.compareAtPrice) ? "discount" : "new",
-            )
-          : [];
+          ? await submitProductsForPublishApproval({
+              productIds: [resolved.id],
+              submittedByEmail: auth.userEmail,
+              submittedByName: auth.userEmail,
+              source: "admin_product",
+            })
+          : null;
       return NextResponse.json({
         success: true,
         id: resolved.id,
@@ -450,7 +443,11 @@ export async function POST(request: NextRequest) {
         addedQuantity: "addedQuantity" in resolved ? resolved.addedQuantity : undefined,
         price: resolved.price,
         familyId: resolved.familyId,
-        socialPublishing,
+        socialPublishing: [],
+        pendingApproval: Boolean(approval),
+        status: approval ? approval.status : undefined,
+        requestNumber: approval?.requestNumber,
+        approval,
       });
     }
     const title = sanitizeInput(payload.title);
@@ -556,7 +553,7 @@ export async function POST(request: NextRequest) {
         JSON.stringify(product.variants),
         product.featureBullets,
         JSON.stringify(product.specs),
-        product.isActive,
+        false,
         product.condition,
         product.batteryHealth,
         product.hasRealProductPhotos,
@@ -619,24 +616,24 @@ export async function POST(request: NextRequest) {
     });
     await syncProductInventory(data.id, product);
 
-    const socialPublishing = product.isActive
-      ? await autoPublishProductPromotion(
-          {
-            id: data.id,
-            title: product.title,
-            subtitle: product.subtitle,
-            description: product.description,
-            slug: product.slug || slug,
-            imageUrl: product.images[0] || null,
-            price: product.price,
-            compareAtPrice: product.compareAtPrice,
-            locale: auth.isEnglish ? "en" : "de",
-          },
-          hasDiscountPrice(product.price, product.compareAtPrice) ? "discount" : "new",
-        )
-      : [];
+    const approval = product.isActive
+      ? await submitProductsForPublishApproval({
+          productIds: [data.id],
+          submittedByEmail: auth.userEmail,
+          submittedByName: auth.userEmail,
+          source: "admin_product",
+        })
+      : null;
 
-    return NextResponse.json({ success: true, id: data.id, socialPublishing });
+    return NextResponse.json({
+      success: true,
+      id: data.id,
+      socialPublishing: [],
+      pendingApproval: Boolean(approval),
+      status: approval ? approval.status : undefined,
+      requestNumber: approval?.requestNumber,
+      approval,
+    });
   } catch (error) {
     console.error("Create product failed:", error);
     if (error instanceof DuplicateSkuError) return NextResponse.json({ error: error.message }, { status: 400 });
@@ -730,6 +727,9 @@ export async function PATCH(request: NextRequest) {
         new Set(),
       );
 
+    const requiresApproval = existing?.is_active !== true && product.isActive === true;
+    const effectiveIsActive = requiresApproval ? false : product.isActive;
+
     await query(
       `UPDATE "products"
        SET
@@ -810,7 +810,7 @@ export async function PATCH(request: NextRequest) {
         JSON.stringify(product.variants),
         product.featureBullets,
         JSON.stringify(product.specs),
-        product.isActive,
+        effectiveIsActive,
         product.condition,
         product.batteryHealth,
         product.hasRealProductPhotos,
@@ -855,24 +855,41 @@ export async function PATCH(request: NextRequest) {
     await syncHomepageFeatured(payload.id, product.isHomepageFeatured);
     await markOpenIntakeRunsStale(payload.id, "Manual catalog edit");
 
-    const socialPublishing = product.isActive
-      ? await autoPublishProductPromotion(
-          {
-            id: payload.id,
-            title: product.title,
-            subtitle: product.subtitle,
-            description: product.description,
-            slug: nextSlug,
-            imageUrl: product.images[0] || null,
-            price: product.price,
-            compareAtPrice: product.compareAtPrice,
-            locale: auth.isEnglish ? "en" : "de",
-          },
-          hasDiscountPrice(product.price, product.compareAtPrice) ? "discount" : "new",
-        )
-      : [];
+    const approval = requiresApproval
+      ? await submitProductsForPublishApproval({
+          productIds: [payload.id],
+          submittedByEmail: auth.userEmail,
+          submittedByName: auth.userEmail,
+          source: "admin_product",
+        })
+      : null;
 
-    return NextResponse.json({ success: true, socialPublishing });
+    const socialPublishing =
+      !requiresApproval && effectiveIsActive
+        ? await autoPublishProductPromotion(
+            {
+              id: payload.id,
+              title: product.title,
+              subtitle: product.subtitle,
+              description: product.description,
+              slug: nextSlug,
+              imageUrl: product.images[0] || null,
+              price: product.price,
+              compareAtPrice: product.compareAtPrice,
+              locale: auth.isEnglish ? "en" : "de",
+            },
+            hasDiscountPrice(product.price, product.compareAtPrice) ? "discount" : "new",
+          )
+        : [];
+
+    return NextResponse.json({
+      success: true,
+      socialPublishing,
+      pendingApproval: Boolean(approval),
+      status: approval ? approval.status : undefined,
+      requestNumber: approval?.requestNumber,
+      approval,
+    });
   } catch (error) {
     console.error("Update product failed:", error);
     if (error instanceof DuplicateSkuError) return NextResponse.json({ error: error.message }, { status: 400 });

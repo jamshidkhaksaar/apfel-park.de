@@ -9,7 +9,7 @@ export const productIntakeScopes = [
 ] as const;
 export type ProductIntakeScope = (typeof productIntakeScopes)[number];
 
-export const productIntakeWorkspaceViews = ["catalog", "intake", "history"] as const;
+export const productIntakeWorkspaceViews = ["catalog", "approvals", "intake", "history"] as const;
 export type ProductIntakeWorkspaceView = (typeof productIntakeWorkspaceViews)[number];
 
 export const allowedAcceptedPaths = [

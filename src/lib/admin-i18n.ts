@@ -677,6 +677,7 @@ export const adminDictionary = {
     productsWorkspace: {
       tabsLabel: "Produktbereiche",
       catalogTab: "Katalog",
+      approvalsTab: "Freigaben",
       intakeTab: "KI-Intake",
       historyTab: "Verlauf & Freigaben",
       aiStatus: "KI-Status",
@@ -1721,6 +1722,7 @@ export const adminDictionary = {
     productsWorkspace: {
       tabsLabel: "Product sections",
       catalogTab: "Catalog",
+      approvalsTab: "Approvals",
       intakeTab: "AI Intake",
       historyTab: "History & Approvals",
       aiStatus: "AI status",
