@@ -181,6 +181,23 @@ describe("mobile v1 backend API", () => {
     global.fetch = originalFetch;
   });
 
+  describe("shop config payment methods", () => {
+    it("offers card and Google Pay only when the app has a Stripe publishable key", () => {
+      delete process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+      delete process.env.STRIPE_PUBLISHABLE_KEY;
+      const without = buildMobileShopConfig(null);
+      expect(without.stripePublishableKey).toBeNull();
+      expect(without.paymentMethods.card).toBe(false);
+      expect(without.paymentMethods.googlePay).toBe(false);
+      expect(without.paymentMethods.paypal).toBe(true);
+
+      process.env.STRIPE_PUBLISHABLE_KEY = "pk_test_app_only";
+      const appOnly = buildMobileShopConfig(null);
+      expect(appOnly.stripePublishableKey).toBe("pk_test_app_only");
+      expect(appOnly.paymentMethods.googlePay).toBe(true);
+    });
+  });
+
   describe("offer serialization & compatible accessories", () => {
     it("serializes used offers with margin_scheme_25a, Gebraucht A+, unit photo provenance, and battery health", () => {
       const offer = serializeMobileOffer(makeProduct());

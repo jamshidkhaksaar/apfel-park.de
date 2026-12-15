@@ -271,8 +271,12 @@ export const buildMobileShopConfig = (
   // /checkout/quote, and /checkout/intent can never disagree.
   const shippingGermanyEur = getDefaultShippingGermanyEur();
 
-  const stripeKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() || null;
-  const stripeEnabled = Boolean(process.env.STRIPE_SECRET_KEY?.trim());
+  // The app needs the publishable key to open Stripe's payment sheet. It may be
+  // set for the app alone (STRIPE_PUBLISHABLE_KEY) so the website keeps its
+  // hosted Stripe Checkout. Without it, card and Google Pay are not offered:
+  // a PaymentIntent the app cannot confirm would only hold stock in reserve.
+  const stripeKey = process.env.STRIPE_PUBLISHABLE_KEY?.trim() || process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() || null;
+  const stripeEnabled = Boolean(process.env.STRIPE_SECRET_KEY?.trim() && stripeKey);
   const paypalEnabled = Boolean(process.env.PAYPAL_CLIENT_ID?.trim() && process.env.PAYPAL_CLIENT_SECRET?.trim());
   const paymentOverrides =
     storedValue?.paymentMethods && typeof storedValue.paymentMethods === "object"
