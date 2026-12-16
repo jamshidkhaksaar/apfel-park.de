@@ -41,8 +41,9 @@ describe("store collections", () => {
 
   it('grounds iPhone battery and activation guidance in manufacturer support', () => {
     const copy = getStoreCollectionCopy('used-iphones', 'de');
-    // Online sales ship across Germany; Hamburg is the pickup option.
-    expect(copy.metaTitle).not.toContain('Hamburg');
+    // Local searches convert best, but online sales still ship across Germany.
+    expect(copy.metaTitle).toContain('Hamburg');
+    expect(copy.metaTitle).toContain('online');
     expect(copy.description).toContain('ganz Deutschland');
     expect(copy.sources?.[0].href).toBe('https://support.apple.com/de-de/104999');
     expect(copy.faq.some(item => item.answer.includes('Mindestwert'))).toBe(true);

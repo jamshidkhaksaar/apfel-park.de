@@ -279,7 +279,7 @@ const collections: Record<StoreCollectionId, Record<Locale, CollectionCopy>> = {
     de: {
       path: "/handys-ohne-vertrag",
       title: "Handys ohne Vertrag günstig online kaufen",
-      metaTitle: "Handys ohne Vertrag online kaufen",
+      metaTitle: "Handys ohne Vertrag kaufen in Hamburg",
       description: "Handys ohne Vertrag von Apple, Samsung, Google und Xiaomi vergleichen. Neu, Open Box oder gebraucht mit Zustandsangabe und Versand in Deutschland.",
       eyebrow: "Smartphones ohne Vertrag",
       introTitle: "Flexibel bleiben und nur das Gerät kaufen",
@@ -363,7 +363,7 @@ const collections: Record<StoreCollectionId, Record<Locale, CollectionCopy>> = {
     de: {
       path: "/gebrauchte-handys",
       title: "Gebrauchte Handys online kaufen – Open Box & Zustand A+",
-      metaTitle: "Gebrauchte Handys online kaufen",
+      metaTitle: "Gebrauchte Handys kaufen in Hamburg",
       description: "Gebrauchte und Open-Box-Handys von Apple, Samsung und Google vergleichen: Zustand und Preis, Versand in ganz Deutschland oder Abholung in Hamburg.",
       eyebrow: "Gebraucht & Open Box",
       introTitle: "Smartphones mit transparentem Zustand",
@@ -408,9 +408,9 @@ const collections: Record<StoreCollectionId, Record<Locale, CollectionCopy>> = {
   "used-iphones": {
     de: {
       path: "/gebrauchte-iphones",
-      title: "Gebrauchte iPhones kaufen – Versand in ganz Deutschland",
-      metaTitle: "Gebrauchte iPhones online kaufen",
-      description: "Gebrauchte und Open-Box-iPhones: Zustand, Speicher und Preis vergleichen. Versand in ganz Deutschland oder Abholung in Hamburg-Wilhelmsburg.",
+      title: "Gebrauchte iPhones kaufen – in Hamburg abholen oder liefern lassen",
+      metaTitle: "Gebrauchte iPhones kaufen in Hamburg & online",
+      description: "Gebrauchte & Open-Box-iPhones aus unserem Laden in Hamburg-Wilhelmsburg: Zustand, Speicher, Preis vergleichen. Abholung oder Versand in ganz Deutschland.",
       eyebrow: "Gebrauchte & Open-Box-iPhones",
       introTitle: "Gebrauchtes iPhone passend zu deinem Budget wählen",
       intro: [
