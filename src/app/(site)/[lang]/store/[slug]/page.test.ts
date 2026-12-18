@@ -110,6 +110,22 @@ describe('audited product offer metadata', () => {
     expect(iphone.title).toBe('iPhone 17 Pro (Modell A3523)');
   });
 
+  it('ends a long accessory name at a natural break', async () => {
+    mocks.createMetadata.mockImplementation((_locale, title) => ({ title }));
+    const titleFor = async (title: string) => {
+      mocks.getProductBySlug.mockResolvedValue({
+        id: 'acc', slug: 'acc-1', title, subtitle: '', condition: 'new', price: 1, stock: 1, variants: [], specs: [],
+      });
+      return String((await generateMetadata({ params: Promise.resolve({ lang: 'de', slug: 'acc-1' }) })).title);
+    };
+    expect(await titleFor('TRUSMI Ersatzdisplay für Apple iPhone 16 Pro Max – Soft OLED (No Message)'))
+      .toBe('TRUSMI Ersatzdisplay für iPhone 16 Pro Max');
+    expect(await titleFor('TRUSMI CF04 iPhone-Handyhülle aus magnetischem Leder mit Kartenfach'))
+      .toBe('TRUSMI CF04 iPhone-Handyhülle');
+    expect(await titleFor('TRUSMI WS08-01 In-Ear-Multifunktions-Funkkopfhörer Schwarz'))
+      .toBe('TRUSMI WS08-01');
+  });
+
   it.each(['de', 'en'])('distinguishes storage and color without losing the model in %s', async (lang) => {
     mocks.createMetadata.mockImplementation((_locale, title) => ({ title }));
     const titles: string[] = [];

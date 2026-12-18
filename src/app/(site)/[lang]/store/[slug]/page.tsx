@@ -129,7 +129,7 @@ export const generateMetadata = async ({
   // A product name is the model only: spec strings after a separator
   // ("iPad Air · 8GB · …") belong to the attributes, not the title.
   const modelName = product.title.split(/\s+[·|]\s+/)[0].trim() || product.title;
-  const seoProductName = titlePrefix + modelName.replace(/^Apple (?=iPhone\b)/i, "");
+  const seoProductName = titlePrefix + modelName.replace(/\bApple (?=iPhone\b)/gi, "");
   const descriptiveName = [product.title, variantLabel].filter(Boolean).join(" ");
   const titleCondition = product.condition === "used"
     ? "A+"
@@ -160,10 +160,23 @@ export const generateMetadata = async ({
   const joinTitle = (...parts: string[]) => parts.filter(Boolean).join(" ");
   const clipWords = (value: string, maxLength: number): string => {
     if (value.length <= maxLength) return value;
+    // Prefer ending at a natural break ("Display für iPhone 16 Pro – Soft
+    // OLED" keeps the part before the dash) over cutting mid-phrase.
+    const segments = value.split(/\s+[–—|:-]\s+|,\s+/);
+    let kept = segments[0];
+    for (const segment of segments.slice(1)) {
+      if (`${kept} ${segment}`.length > maxLength) break;
+      kept = `${kept} ${segment}`;
+    }
+    if (kept.length <= maxLength && kept.length >= Math.floor(maxLength * 0.5)) return kept;
     const cut = value.slice(0, maxLength + 1);
     const lastSpace = cut.lastIndexOf(" ");
-    return (lastSpace >= Math.floor(maxLength * 0.65) ? cut.slice(0, lastSpace) : value.slice(0, maxLength))
-      .replace(/[\s,;:.·-]+$/, "");
+    return (lastSpace > 0 ? cut.slice(0, lastSpace) : value.slice(0, maxLength))
+      .replace(/[\s,;:.·–—-]+$/, "")
+      // A cut-off phrase ("… aus magnetischem") says less than no phrase.
+      .replace(/\s+(?:aus|mit|und|von|with|and|of)\s+\S+$/i, "")
+      .replace(/\s+(?:für|aus|mit|und|von|zum|zur|for|with|and|of|the|a)$/i, "")
+      .replace(/[\s,;:.·–—-]+$/, "");
   };
   const titleCandidates = [
     joinTitle(seoProductName, ...attributes, titleCondition),
