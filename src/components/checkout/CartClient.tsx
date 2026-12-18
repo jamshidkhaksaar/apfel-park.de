@@ -38,7 +38,7 @@ const formatMoney = (locale: "de" | "en", value: number, currency = "EUR") =>
 
 export default function CartClient({ locale }: Props) {
   const items = useSyncExternalStore(subscribeStoredCart, readStoredCart, getServerCartSnapshot);
-  const [shippingMethod, setShippingMethod] = useState<ShippingMethod>("pickup");
+  const [shippingMethod, setShippingMethod] = useState<ShippingMethod>("germany");
   const [cart, setCart] = useState<ValidatedCart | null>(null);
   const [suggestions, setSuggestions] = useState<CartSuggestion[]>([]);
   const [error, setError] = useState("");

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 
 import CheckoutClient from "@/components/checkout/CheckoutClient";
 import { isPayPalConfigured } from '@/lib/payment-availability.server';
-import { normalizeShippingMethod } from "@/lib/checkout";
 import { createMetadata } from "@/lib/metadata";
 import { requireLocale } from "@/lib/route-locale";
 import { hasActiveCouponCampaign } from "@/lib/coupon-repository";
@@ -44,7 +43,9 @@ export default async function CheckoutPage({
         <CheckoutClient
           locale={locale}
           googlePlacesApiKey={process.env.GOOGLE_PLACES_BROWSER_API_KEY?.trim() || null}
-          initialShippingMethod={normalizeShippingMethod(query.shipping)}
+          // The store sells across Germany, so shipping is the starting option;
+          // pickup in Hamburg stays one tap away and is kept when the cart chose it.
+          initialShippingMethod={query.shipping === "pickup" ? "pickup" : "germany"}
           stripePublishableKey={process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() || null}
           // Shown on the shipping options so the cost is visible before choosing.
           germanyShippingAmount={Number(process.env.SHOP_GERMANY_SHIPPING_AMOUNT ?? "6.9")}
