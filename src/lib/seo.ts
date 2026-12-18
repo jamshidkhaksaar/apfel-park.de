@@ -153,6 +153,8 @@ export const getSeoSettings = async (
   }
 };
 
+const SOLD_OUT_SITEMAP_GRACE_MS = 14 * 24 * 60 * 60 * 1000;
+
 export const getSitemapEntries = async (): Promise<MetadataRoute.Sitemap> => {
   // A temporary dependency failure must not become a successful, shortened
   // sitemap. Ordinary page metadata keeps its existing soft fallback.
@@ -208,15 +210,21 @@ export const getSitemapEntries = async (): Promise<MetadataRoute.Sitemap> => {
   });
 
   const productEntries = products.flatMap((product) => {
-    // Sold-out pages stay live (200) for the equity they already earned, but the
-    // sitemap advertises only inventory a crawler can actually buy today.
-    if ((product.stock ?? 0) <= 0) return [];
-
     // updated_at, not created_at: a price, stock or content edit has to move
     // the sitemap lastmod or crawlers keep the stale copy.
     const stamp = product.updatedAt ?? product.createdAt;
     const changedAt = stamp ? new Date(stamp) : null;
     const lastModified = changedAt && !Number.isNaN(changedAt.getTime()) ? changedAt : undefined;
+
+    // Sold-out pages stay live (200) for the equity they already earned, but the
+    // sitemap advertises only inventory a crawler can actually buy today. A page
+    // that sold out in the last two weeks stays listed: a product that sells on
+    // its first day would otherwise never be discovered, and crawlers need one
+    // more visit to pick up the sold-out state.
+    if ((product.stock ?? 0) <= 0) {
+      const recentlySoldOut = lastModified && Date.now() - lastModified.getTime() <= SOLD_OUT_SITEMAP_GRACE_MS;
+      if (!recentlySoldOut) return [];
+    }
 
     return locales.map((locale) => ({
       url: `${siteInfo.url}/${locale}/store/${product.slug}`,

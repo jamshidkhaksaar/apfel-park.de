@@ -15,7 +15,7 @@ export const localStorePaths: Record<Locale, string> = {
 
 export const localStoreCopy = {
   de: {
-    metaTitle: "Handy-Reparatur Wilhelmsburg – Hamburg",
+    metaTitle: "Handy Shop Hamburg-Wilhelmsburg",
     title: "Smartphones neu, Open Box & gebraucht kaufen in Hamburg-Wilhelmsburg",
     description:
       "Handy-Reparatur für iPhone, Samsung und weitere Smartphones bei Apfel Park in Hamburg-Wilhelmsburg. Dazu Smartphones, Zubehör, Abholung und Versand.",

@@ -112,6 +112,17 @@ describe("thin-category and sold-out sitemap hygiene", () => {
     expect(urls).toContain("https://apfel-park.de/de/store/in-stock-phone");
     expect(urls.some((url) => url.endsWith("/store/sold-out-phone"))).toBe(false);
   });
+
+  it("keeps a product that sold out in the last two weeks so crawlers still reach it", async () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    mocks.products.mockResolvedValue([
+      { category: "smartphones", slug: "sold-yesterday", stock: 0, updatedAt: daysAgo(1) },
+      { category: "smartphones", slug: "sold-last-month", stock: 0, updatedAt: daysAgo(30) },
+    ]);
+    const urls = (await getSitemapEntries()).map((entry) => entry.url);
+    expect(urls).toContain("https://apfel-park.de/de/store/sold-yesterday");
+    expect(urls.some((url) => url.endsWith("/store/sold-last-month"))).toBe(false);
+  });
 });
 
 describe("sitemap dependency failure handling", () => {

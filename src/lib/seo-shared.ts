@@ -212,11 +212,11 @@ export const seoRouteDefinitions: SeoRouteDefinition[] = [
     priority: 0.93,
     changeFrequency: "daily",
     defaultTitle: {
-      de: "Handy-Reparatur Hamburg-Wilhelmsburg",
+      de: "Handy Shop Hamburg-Wilhelmsburg",
       en: "Phone Store Hamburg-Wilhelmsburg",
     },
     defaultDescription: {
-      de: "Handy-Reparatur, Smartphones und Zubehör bei Apfel Park in Hamburg-Wilhelmsburg. Geräte online vergleichen, vor Ort abholen oder liefern lassen.",
+      de: "Smartphones, Zubehör und Handy-Reparatur bei Apfel Park in Hamburg-Wilhelmsburg. Geräte online vergleichen, vor Ort abholen oder liefern lassen.",
       en: "Buy smartphones, iPhones, Samsung phones and accessories at Apfel Park in Hamburg-Wilhelmsburg. Live stock, store collection or delivery.",
     },
     defaultKeywords: {
