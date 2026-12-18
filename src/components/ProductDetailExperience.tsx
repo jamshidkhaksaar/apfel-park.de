@@ -43,6 +43,8 @@ type Props = {
   initialVariantToken?: string;
   experience?: ProductExperienceView;
   paypalEnabled?: boolean;
+  /** Flat shipping charge within Germany in EUR, as charged at checkout. */
+  shippingAmount?: number;
 };
 
 const formatMoney = formatPrice;
@@ -55,7 +57,7 @@ const getDiscount = (price: number, compareAtPrice?: number) => {
 const getDefaultVariant = (variants: ProductVariant[]) =>
   variants.find((variant) => variant.isDefault) ?? variants[0] ?? null;
 
-export default function ProductDetailExperience({ locale, product, ratingSummary, initialVariantToken, experience, paypalEnabled = false }: Props) {
+export default function ProductDetailExperience({ locale, product, ratingSummary, initialVariantToken, experience, paypalEnabled = false, shippingAmount }: Props) {
   const router = useRouter();
   const requestedVariant = initialVariantToken
     ? product.variants.find((variant) =>
@@ -127,6 +129,12 @@ export default function ProductDetailExperience({ locale, product, ratingSummary
     quantity: Math.min(quantity, maxQuantity),
   };
   const isOutOfStock = (activeStock ?? 0) <= 0;
+  const shippingLabel = typeof shippingAmount === "number" && shippingAmount >= 0
+    ? shippingAmount === 0
+      ? locale === "de" ? "kostenlos" : "free"
+      : new Intl.NumberFormat(locale === "de" ? "de-DE" : "en-IE", { style: "currency", currency: "EUR" }).format(shippingAmount)
+    : null;
+
   const handleAddToCart = () => {
     if (isOutOfStock) return;
     const eventId = createMarketingEventId("cart");
@@ -399,7 +407,15 @@ export default function ProductDetailExperience({ locale, product, ratingSummary
                   : locale === "de" ? "Auf Anfrage" : "On request"}
             </p>
             {!isOutOfStock ? (
-              <p className="mt-1.5 text-sm text-foreground">{deliveryEstimate(locale)}</p>
+              <>
+                {/* The store sells across Germany: say so before the Hamburg
+                    pickup option, with the charge the checkout will add. */}
+                <p className="mt-1.5 text-sm font-semibold text-foreground">
+                  {locale === "de" ? "Versand in ganz Deutschland" : "Shipping across Germany"}
+                  {shippingLabel ? <span className="font-normal text-muted"> · {shippingLabel}</span> : null}
+                </p>
+                <p className="mt-1 text-sm text-foreground">{deliveryEstimate(locale)}</p>
+              </>
             ) : null}
             {!isOutOfStock && activePickupStock>0 ? <p className="mt-1 text-xs text-muted">
               {locale === "de"
@@ -525,6 +541,8 @@ export default function ProductDetailExperience({ locale, product, ratingSummary
             <PaymentBrandIcons iconClassName="h-5 w-auto" includePayPal={paypalEnabled} />
             <span>{locale === "de" ? "Preise inkl. MwSt." : "Prices incl. VAT"}</span>
             <span>{locale === "de" ? "14 Tage Rückgaberecht" : "14-day returns"}</span>
+            <span>{locale === "de" ? "24 Monate Gewährleistung" : "24-month statutory warranty"}</span>
+            <span>{locale === "de" ? "Versicherter Versand" : "Insured shipping"}</span>
           </div>
 
           {/* Secondary paths for buyers who are not a single private purchase. */}

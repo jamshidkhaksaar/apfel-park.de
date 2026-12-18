@@ -15,6 +15,7 @@ import {
   merchantReturnPolicy,
   offerPriceValidUntil,
   offerShippingDetails,
+  germanyShippingAmount,
   offerValidFrom,
   productCategoryLabel,
   productConditionLabel,
@@ -468,6 +469,7 @@ export default async function ProductDetailPage({
             key={product.id}
             locale={locale}
             paypalEnabled={isPayPalConfigured()}
+            shippingAmount={germanyShippingAmount()}
             product={{ ...product, faq: displayFaq }}
             ratingSummary={ratingSummary}
             initialVariantToken={typeof invitation.variant === "string" ? invitation.variant : undefined}
