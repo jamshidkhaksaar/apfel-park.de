@@ -443,7 +443,7 @@ export const seoRouteDefinitions: SeoRouteDefinition[] = [
     priority: 0.92,
     changeFrequency: "daily",
     defaultTitle: {
-      de: "Handys ohne Vertrag kaufen in Hamburg",
+      de: "Handys ohne Vertrag online kaufen",
       en: "Buy contract-free phones online",
     },
     defaultDescription: {
@@ -463,7 +463,7 @@ export const seoRouteDefinitions: SeoRouteDefinition[] = [
     priority: 0.92,
     changeFrequency: "daily",
     defaultTitle: {
-      de: "Gebrauchte Handys kaufen in Hamburg",
+      de: "Gebrauchte Handys online kaufen",
       en: "Used & Open-Box Phones Online",
     },
     defaultDescription: {
@@ -483,11 +483,11 @@ export const seoRouteDefinitions: SeoRouteDefinition[] = [
     priority: 0.93,
     changeFrequency: "daily",
     defaultTitle: {
-      de: "Gebrauchte iPhones kaufen in Hamburg & online",
+      de: "Gebrauchte iPhones online kaufen",
       en: "Buy Used iPhones Online",
     },
     defaultDescription: {
-      de: "Gebrauchte & Open-Box-iPhones aus unserem Laden in Hamburg-Wilhelmsburg: Zustand, Speicher, Preis vergleichen. Abholung oder Versand in ganz Deutschland.",
+      de: "Gebrauchte und Open-Box-iPhones: Zustand, Speicher und Preis vergleichen. Versand in ganz Deutschland oder Abholung in Hamburg-Wilhelmsburg.",
       en: "Buy used and open-box iPhones. Compare condition, storage, price and availability with delivery across Germany or pickup in Hamburg.",
     },
     defaultKeywords: {
