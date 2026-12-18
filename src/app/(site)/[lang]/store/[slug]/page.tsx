@@ -126,7 +126,10 @@ export const generateMetadata = async ({
   // Keep English purchase intent explicit: new/open-box offer names and
   // attributes can otherwise be identical across the two locale URLs.
   const titlePrefix = locale === "en" ? "Buy " : "";
-  const seoProductName = titlePrefix + product.title.replace(/^Apple (?=iPhone\b)/i, "");
+  // A product name is the model only: spec strings after a separator
+  // ("iPad Air · 8GB · …") belong to the attributes, not the title.
+  const modelName = product.title.split(/\s+[·|]\s+/)[0].trim() || product.title;
+  const seoProductName = titlePrefix + modelName.replace(/^Apple (?=iPhone\b)/i, "");
   const descriptiveName = [product.title, variantLabel].filter(Boolean).join(" ");
   const titleCondition = product.condition === "used"
     ? "A+"
@@ -147,17 +150,31 @@ export const generateMetadata = async ({
     ? singleValue(product.variants.map(variant => variant.color))
     : specValue(/^(farbe|colou?r)$/i);
   const attributes = [storage, color].filter(value => value && !seoProductName.toLocaleLowerCase().includes(value.toLocaleLowerCase()));
-  const descriptiveTitle = [seoProductName, ...attributes, titleCondition].filter(Boolean).join(" ");
-  // Preserve the distinguishing attribute, not a clipped title shared by peers.
-  // If the accurate attributes do not fit (or are absent), use the existing
-  // item reference. The root layout owns the remaining 13-character brand.
-  const identityTitle = [seoProductName, titleCondition, `#${reference}`].filter(Boolean).join(" ");
-  const seoTitle = attributes.length && descriptiveTitle.length <= 47
-    ? descriptiveTitle
-    : `${compactText([seoProductName, titleCondition].filter(Boolean).join(" "), 44 - reference.length)} #${reference}`;
-  // Prefer an unshortened model and identity when they fit.
-  const identityOrSeoTitle = (!attributes.length || descriptiveTitle.length > 47) && identityTitle.length <= 47
-    ? identityTitle : seoTitle;
+  // Build the title from readable parts only: model, storage, colour and
+  // condition. When it does not fit, drop the least useful part first (colour,
+  // then the "(Modell …)" code). No item reference and no ellipsis: both read
+  // as noise in a search result. The description still carries the reference.
+  // The root layout owns the remaining 13-character brand.
+  const titleBudget = 47;
+  const shortProductName = seoProductName.replace(/\s*\((?:Modell|Model)\s[^)]*\)/i, "").trim() || seoProductName;
+  const joinTitle = (...parts: string[]) => parts.filter(Boolean).join(" ");
+  const clipWords = (value: string, maxLength: number): string => {
+    if (value.length <= maxLength) return value;
+    const cut = value.slice(0, maxLength + 1);
+    const lastSpace = cut.lastIndexOf(" ");
+    return (lastSpace >= Math.floor(maxLength * 0.65) ? cut.slice(0, lastSpace) : value.slice(0, maxLength))
+      .replace(/[\s,;:.·-]+$/, "");
+  };
+  const titleCandidates = [
+    joinTitle(seoProductName, ...attributes, titleCondition),
+    joinTitle(seoProductName, attributes[0] ?? "", titleCondition),
+    joinTitle(shortProductName, ...attributes, titleCondition),
+    joinTitle(shortProductName, attributes[0] ?? "", titleCondition),
+    joinTitle(seoProductName, titleCondition),
+    joinTitle(shortProductName, titleCondition),
+  ];
+  const identityOrSeoTitle = titleCandidates.find(candidate => candidate.length <= titleBudget)
+    ?? joinTitle(clipWords(shortProductName, titleBudget - (titleCondition ? titleCondition.length + 1 : 0)), titleCondition);
   // English searches from Germany ask "… price in Germany": devices in stock
   // put the live price in the title. Variants with different prices read "from".
   const variantPrices = product.variants.map(variant => variant.price).filter((value): value is number => typeof value === "number" && value > 0);
@@ -166,7 +183,7 @@ export const generateMetadata = async ({
     && (product.stock ?? 0) > 0
     && (product.category === "smartphones" || product.category === "tablets")
     ? germanyPriceTitle(
-        [product.title.replace(/^Apple (?=iPhone\b)/i, ""), ...attributes, titleCondition].filter(Boolean).join(" "),
+        [modelName.replace(/^Apple (?=iPhone\b)/i, ""), ...attributes, titleCondition].filter(Boolean).join(" "),
         lowestPrice,
         { from: variantPrices.some(value => value !== lowestPrice) },
       )

@@ -71,14 +71,14 @@ describe('audited product offer metadata', () => {
     expect(`${en.title} | Apfel Park`.length).toBeLessThanOrEqual(60);
   });
 
-  it('reserves the full identity and ellipsis budget for a long unbroken model name', async () => {
+  it('clips a long unbroken model name without an item code or ellipsis', async () => {
     mocks.createMetadata.mockImplementation((_locale, title) => ({ title }));
     mocks.getProductBySlug.mockResolvedValue({
       id: 'long-offer', slug: 'long-offer-123456', title: 'X'.repeat(80), subtitle: '',
       condition: 'new', price: 1, stock: 1, variants: [], specs: [],
     });
     const metadata = await generateMetadata({ params: Promise.resolve({ lang: 'de', slug: 'long-offer-123456' }) });
-    expect(String(metadata.title)).toContain('#123456');
+    expect(String(metadata.title)).not.toMatch(/[#…]/);
     expect(`${metadata.title} | Apfel Park`.length).toBeLessThanOrEqual(60);
   });
 
@@ -90,7 +90,24 @@ describe('audited product offer metadata', () => {
       variants: [{ storage: '128', color: 'Blau' }, { storage: '256', color: 'Rot' }], specs: [],
     });
     const metadata = await generateMetadata({ params: Promise.resolve({ lang: 'de', slug: 'mixed-offer-123456' }) });
-    expect(metadata.title).toBe('iPhone 12 A+ #123456');
+    expect(metadata.title).toBe('iPhone 12 A+');
+  });
+
+  it('drops spec strings and the model code before it would clip the title', async () => {
+    mocks.createMetadata.mockImplementation((_locale, title) => ({ title }));
+    mocks.getProductBySlug.mockResolvedValue({
+      id: 'ipad-air', slug: 'ipad-air-9ce193', title: 'Apple iPad Air (5. Generation) · 8GB · Wi-Fi + Cellular', subtitle: '',
+      condition: 'used', price: 1, stock: 1, variants: [{ storage: '64 GB', color: 'Space Grau' }], specs: [],
+    });
+    const ipad = await generateMetadata({ params: Promise.resolve({ lang: 'de', slug: 'ipad-air-9ce193' }) });
+    expect(ipad.title).toBe('Apple iPad Air (5. Generation) 64 GB A+');
+
+    mocks.getProductBySlug.mockResolvedValue({
+      id: 'i17', slug: 'i17-5dcb18', title: 'Apple iPhone 17 Pro (Modell A3523)', subtitle: '',
+      condition: 'new', price: 1, stock: 0, variants: [], specs: [],
+    });
+    const iphone = await generateMetadata({ params: Promise.resolve({ lang: 'de', slug: 'i17-5dcb18' }) });
+    expect(iphone.title).toBe('iPhone 17 Pro (Modell A3523)');
   });
 
   it.each(['de', 'en'])('distinguishes storage and color without losing the model in %s', async (lang) => {
